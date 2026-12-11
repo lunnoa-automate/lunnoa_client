@@ -1,3 +1,9 @@
+## [3.2.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.1.0...v3.2.0) (2026-12-11)
+
+### Features
+
+* **approvals:** request snapshot types, approvals.get and defineRequestApproval ([8c2b25d](https://github.com/lunnoa-automate/lunnoa_client/commit/8c2b25da11d78508f3c61e01a2bd4e5bc7c51fa2))
+
 ## [3.1.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.0.0...v3.1.0) (2026-11-13)
 
 ### Features

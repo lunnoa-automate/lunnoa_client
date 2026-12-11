@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { ApprovalInboxItem } from '../resources/approvals';
+import type {
+  ApprovalDecisionBody,
+  ApprovalInboxItem,
+} from '../resources/approvals';
 import { useLunnoaClient } from './auth';
 
 export type ApprovalsInboxStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -22,7 +25,7 @@ export interface UseApprovalsInboxResult {
   refresh: () => Promise<ApprovalInboxItem[]>;
   decide: (
     approvalId: string,
-    body: { decision: 'approved' | 'rejected'; comment?: string },
+    body: ApprovalDecisionBody,
   ) => Promise<void>;
 }
 
@@ -73,7 +76,7 @@ export function useApprovalsInbox(
   const decide = useCallback(
     async (
       approvalId: string,
-      body: { decision: 'approved' | 'rejected'; comment?: string },
+      body: ApprovalDecisionBody,
     ) => {
       await clientRef.current.approvals.decide(approvalId, body);
       await refresh();

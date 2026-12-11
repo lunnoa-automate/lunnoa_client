@@ -236,6 +236,77 @@ export function defineAction(
   return { kind: DEFINE_KINDS.action, ...config };
 }
 
+export const REQUEST_APPROVAL_ACTION_ID =
+  'flow-control_action_request-approval';
+
+/**
+ * Inputs of the Request Approval step. Every value may be a `ref.*` mapping.
+ * Approvers see the title, the description, a details table, and for changes
+ * a field / before / after table with changed fields marked.
+ */
+export interface RequestApprovalInput {
+  title: string;
+  /** Explains the request (Markdown). Stored under the key `instructions`. */
+  description?: string;
+  /** Key facts shown as a table: an object, JSON, or "Label: value" lines. */
+  details?: Record<string, unknown> | string;
+  /** The record before the change. Omit for a new record. */
+  before?: Record<string, unknown> | string;
+  /** The record after the change. */
+  after?: Record<string, unknown> | string;
+  /** Display names for fields, e.g. `{ iban: 'IBAN' }`. Nested fields use dot paths. */
+  fieldLabels?: Record<string, string> | string;
+  /** Approvers by workspace user id, email or name. */
+  approverUserIds?: string[] | string;
+  /** Approvers by role id or name. */
+  approverRoleIds?: string[] | string;
+  /** Approvals needed before the workflow continues. Default 1. */
+  requiredCount?: number | string;
+  /** Rejects (and takes the rejected path) after this many hours. */
+  expiryHours?: number | string;
+  /** Who asked: user id, email or name. Default: the person who started the run. */
+  requestedBy?: string;
+  /**
+   * Four-eyes: the requester cannot approve their own request. On unless set
+   * to `false`.
+   */
+  requesterMayNotApprove?: boolean;
+}
+
+/**
+ * Typed `defineAction` for the Request Approval step. Use `paths` on the step
+ * for the Approved / Rejected branches.
+ *
+ * ```ts
+ * const review = defineRequestApproval({
+ *   title: 'SSI change',
+ *   before: ref.step('load_ssi', 'values'),
+ *   after: ref.trigger('newValues'),
+ *   approverRoleIds: ['Operations Lead'],
+ * });
+ * ```
+ */
+export function defineRequestApproval(
+  input: RequestApprovalInput,
+  options: Pick<ActionDefinition, 'name' | 'description'> = {},
+): ActionDefinition {
+  if (!input.title?.trim()) {
+    throw new Error('defineRequestApproval requires a title');
+  }
+  const { description, requesterMayNotApprove, ...rest } = input;
+  return defineAction({
+    id: REQUEST_APPROVAL_ACTION_ID,
+    ...options,
+    input: {
+      ...rest,
+      ...(description !== undefined ? { instructions: description } : {}),
+      ...(requesterMayNotApprove !== undefined
+        ? { requesterMayNotApprove: requesterMayNotApprove ? 'true' : 'false' }
+        : {}),
+    },
+  });
+}
+
 function assertTriggerConfig(config: Omit<TriggerDefinition, 'kind'>): void {
   if (!config.id?.trim()) {
     throw new Error('defineTrigger requires id (catalogue trigger id)');

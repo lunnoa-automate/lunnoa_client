@@ -45,7 +45,12 @@ export {
 } from './resources/executions';
 export {
   ApprovalsResource,
+  type ApprovalChangeRow,
+  type ApprovalDecisionBody,
+  type ApprovalDecisionResult,
   type ApprovalInboxItem,
+  type ApprovalRequest,
+  type ApprovalRequester,
   type EligibleApprover,
 } from './resources/approvals';
 export {
@@ -85,9 +90,12 @@ export {
   defineAiConnection,
   defineConnection,
   defineEntityType,
+  defineRequestApproval,
   defineTrigger,
   defineWorkflow,
   DEFINE_KINDS,
+  REQUEST_APPROVAL_ACTION_ID,
+  type RequestApprovalInput,
   ref,
   resolveActionAppId,
   resolveActionId,

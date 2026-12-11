@@ -467,7 +467,13 @@ Put `paths` on the **last** step of a list. Steps after the branch go inside
 each path. Paths do not merge back together.
 
 ```ts
-const approval = defineAction({ id: 'flow-control_action_request-approval', input: { /* from tools get */ } });
+const approval = defineRequestApproval({
+  title: 'SSI change',
+  description: 'Beneficiary bank changed after the callback.',
+  before: ref.step('load', 'values'), // omit for a new record
+  after: ref.trigger('newValues'),
+  approverRoleIds: ['Operations Lead'],
+});
 const split = defineAction({ id: 'flow-control_action_conditional-paths' });
 
 steps: [
@@ -484,6 +490,12 @@ steps: [
 ] }
 ```
 
+- `defineRequestApproval` is a typed `defineAction` for Request Approval.
+  Approvers see the title, `description` (Markdown), `details` (key facts),
+  and with `before`/`after` a field / before / after table with changed
+  fields marked (`fieldLabels` names them). Map `requestedBy` (id, email or
+  name) when someone other than the run starter asked, e.g. a form or
+  webhook. `requesterMayNotApprove` (four-eyes) is on unless `false`.
 - `paths` works on Request Approval (at most two: approved first, then
   rejected; labels `Approved` / `Rejected`), Conditional Paths (with `when`),
   and Manually Decide Path (no `when`).
@@ -780,7 +792,14 @@ for (const person of items[0]?.eligibleApprovers ?? []) {
   console.log(person.email);
 }
 
-await lunnoa.approvals.decide(items[0]!.approvalId, {
+// The inbox carries requestedBy, requestedAt and changeCount. get() adds the
+// full request (description, details, changes, requester).
+const detail = await lunnoa.approvals.get(items[0]!.approvalId);
+for (const row of detail.request?.changes?.rows ?? []) {
+  // row.label, row.before, row.after, row.change: added | removed | changed | unchanged
+}
+
+await lunnoa.approvals.decide(detail.approvalId, {
   decision: 'approved', // or 'rejected'
   comment: 'Within policy limits.',
 });
@@ -796,6 +815,11 @@ Do **not** use `submitInput` for Request Approval nodes; that is for generic
 `NEEDS_INPUT` forms. Partial approvals keep the execution paused; terminal
 decisions resume it. `eligibleApprovers` is the people who can still decide,
 with emails (capped; not Azure object IDs).
+
+Four-eyes: when the step has `requesterMayNotApprove` on (the default), the
+requester is not in `eligibleApprovers`, does not see the request in the
+pending inbox, and gets 403 on `decide`. `isRequester` and
+`excludeRequester` on each item tell a custom UI which message to show.
 
 ---
 

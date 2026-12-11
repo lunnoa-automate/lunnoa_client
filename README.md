@@ -192,6 +192,10 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 });
 ```
 
+`lunnoa.approvals.get(approvalId)` returns one approval with its `request` (description, details, before/after changes, requester, frozen when the step paused). With four-eyes on (the step default), the requester cannot decide their own request.
+
+Author the step with `defineRequestApproval({ title, description, details, before, after, approverRoleIds, ... })`, a typed `defineAction`.
+
 Do not use `submitInput` for Request Approval nodes; that path is for generic `NEEDS_INPUT` forms.
 
 ### Stream agent chat

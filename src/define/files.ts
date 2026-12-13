@@ -13,6 +13,34 @@ export interface ContinueOnFailureSettings {
   enabled: boolean;
 }
 
+/** Tool kinds an approval policy can gate. Reads never need approval. */
+export const TOOL_APPROVAL_KINDS = ['write', 'send', 'delete'] as const;
+
+export type AgentToolApprovalKind = (typeof TOOL_APPROVAL_KINDS)[number];
+
+/**
+ * Approval cases for the agent's own tool calls. A gated call does not run:
+ * it opens an approval case in the Approvals inbox, runs once with the same
+ * parameters when approved, and the result is posted back to the chat.
+ */
+export interface AgentToolApprovalPolicy {
+  enabled?: boolean;
+  /** Kinds that need approval. Default: write, send and delete. */
+  kinds?: AgentToolApprovalKind[];
+  /** Approvers by user id. With no users and no roles, the person chatting confirms the call. */
+  userIds?: string[];
+  /** Approvers by role id. */
+  roleIds?: string[];
+  /** Approvals needed, 1 to 10. Default 1. */
+  requiredCount?: number;
+  /** Hours until an open case expires, 1 to 720. */
+  expiryHours?: number;
+  /** Four-eyes: the person chatting may not approve. Default true. */
+  excludeRequester?: boolean;
+  /** Also gate `bash` in the conversation sandbox. Default false. */
+  gateSandboxCommands?: boolean;
+}
+
 /** Every key is present on files the API returns. Hand-written files may omit unset keys. */
 export interface AgentFileSettings {
   temperature?: number;
@@ -38,6 +66,8 @@ export interface AgentFileSettings {
   memoryRetentionDays?: number;
   enablePlanning?: boolean;
   requirePlanApproval?: boolean;
+  /** Null (or absent) means no tool approvals. */
+  toolApprovalPolicy?: AgentToolApprovalPolicy | null;
   enableToolResultOffload?: boolean;
   toolResultOffloadThresholdBytes?: number;
   longHorizonMode?: boolean;

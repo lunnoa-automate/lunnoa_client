@@ -4,26 +4,6 @@
  */
 
 export interface paths {
-    "/api/ai-connections": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List AI connections available to the caller
-         * @description Returns AI provider connections the caller may assign to an agent, each with the catalogue model ids that connection accepts. Use `models[].id` as the agent `model` and pass the connection id as `aiConnectionId`. Deploy does not assign a connection or model when those fields are omitted. App connections (Gmail, HTTP, and similar) are listed separately at `GET /api/connections`. Credentials are never returned. Requires `agents:create`.
-         */
-        get: operations["AiConnectionsController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/discovery/enabled-features": {
         parameters: {
             query?: never;
@@ -576,6 +556,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/ai-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List AI connections available to the caller
+         * @description Returns AI provider connections the caller may assign to an agent, each with the catalogue model ids that connection accepts. Use `models[].id` as the agent `model` and pass the connection id as `aiConnectionId`. Deploy does not assign a connection or model when those fields are omitted. App connections (Gmail, HTTP, and similar) are listed separately at `GET /api/connections`. Credentials are never returned. Requires `agents:create`.
+         */
+        get: operations["AiConnectionsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agents": {
         parameters: {
             query?: never;
@@ -656,7 +656,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workflow-apps": {
+    "/api/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -664,10 +664,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List all workflow apps
-         * @description Returns the full catalogue of app definitions, including their actions and triggers. Custom UIs use this catalogue to resolve executionPath step appId/actionId pairs to names and icons. Each action and trigger exposes declarative UI metadata (inputConfig) describing its configuration fields.
+         * List tasks in current workspace
+         * @description Lists tasks visible to the caller, most recently updated first. Builders see every task for agents in the active workspace; grant-only callers see only the conversations they own. By default each item carries only `id`, `name`, and `isStreaming`; request additional fields with the `expansion` query parameter.
          */
-        get: operations["WorkflowAppsController_findAll"];
+        get: operations["TasksController_findAllForWorkspace"];
         put?: never;
         post?: never;
         delete?: never;
@@ -676,7 +676,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workflow-apps/{appId}/connections/{connectionId}/connect": {
+    "/api/tasks/{taskId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get task by ID
+         * @description Returns a single task. By default the response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun` (plus `activeStreamId` when a resumable stream may still be running); request additional fields, such as the conversation `messages`, with the `expansion` query parameter.
+         */
+        get: operations["TasksController_findOne"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete task by ID
+         * @description Permanently deletes a task and its messages, and returns the deleted task record.
+         */
+        delete: operations["TasksController_delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update task by ID
+         * @description Updates the task name or description and returns the updated task. By default the response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun`; request additional fields with the `expansion` query parameter.
+         */
+        patch: operations["TasksController_update"];
+        trace?: never;
+    };
+    "/api/agents/{agentId}/tasks": {
         parameters: {
             query?: never;
             header?: never;
@@ -686,37 +714,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Connect workflow app
-         * @description Creates a connection for an app using non-interactive credentials such as an API key or basic auth username and password. OAuth2 connection types require the interactive browser flow and cannot be created through this endpoint with machine credentials.
+         * Create task for an agent
+         * @description Creates a task (conversation thread) for an agent. Part of the Agent Runtime API; access is gated by the `agents:use` permission. When `customIdentifier` matches an existing task for the agent, that task is returned instead of creating a new one. The response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun` by default; request additional fields with the `expansion` query parameter.
          */
-        post: operations["WorkflowAppsController_connectApp"];
+        post: operations["AgentTasksController_create"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/object-types": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get all entity types for workspace
-         * @description Returns object types granted to the active workspace. Set includeCatalog to also list enabled types the workspace does not have, as name and description only.
-         */
-        get: operations["ObjectTypesController_findAll"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/object-types/upsert": {
+    "/api/agents/{agentId}/tasks/{taskId}/message": {
         parameters: {
             query?: never;
             header?: never;
@@ -726,51 +734,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upsert entity type by deployment-wide slug
-         * @description Creates or updates an entity type identified by deployment-wide `slug`. A new slug is granted to the caller workspace. A type already granted to other workspaces is not rewritten unless the caller is a platform admin. Marks `managedByCode` by default. Prefer the CLI (`npx @lunnoa/client entity-types deploy`). Unknown instance attributes are rejected unless `allowUnknownAttributes` is true; reserved key `extensions` is always allowed.
+         * Send message to agent task (non-streaming)
+         * @description Sends a message to an agent task and waits for the full agent turn to finish before responding. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Creates the task row when `taskId` does not exist yet. Messages use the AI SDK UIMessage format. Consumer (grant-based) callers are subject to a per-grant hourly message cap (429 when exceeded).
          */
-        post: operations["ObjectTypesController_upsertBySlug"];
+        post: operations["AgentTasksController_messageTaskOrCreate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/object-types/slug/{slug}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get entity type by slug */
-        get: operations["ObjectTypesController_findBySlug"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/object-types/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get entity type by ID */
-        get: operations["ObjectTypesController_findOne"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects": {
+    "/api/agents/{agentId}/tasks/{taskId}/stream-message": {
         parameters: {
             query?: never;
             header?: never;
@@ -778,48 +752,23 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get all entities for workspace with filtering
-         * @description Returns a paginated list of entities in the workspace, optionally filtered by type, state, or a name search.
+         * Resume agent task SSE stream after disconnect
+         * @description Reattaches to an in-flight agent turn after a client disconnect. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Responds with `text/event-stream` (SSE) carrying AI SDK UIMessage chunk parts from the resumable stream, replaying from the beginning of the turn. Returns 204 when there is no active stream to resume.
          */
-        get: operations["ObjectsController_findAll"];
+        get: operations["AgentTasksController_resumeStreamMessage"];
         put?: never;
         /**
-         * Create a new entity
-         * @description Creates an entity of the given type. When no state is supplied, the initial state from the entity type state schema is applied automatically.
+         * Send message to agent task (streaming)
+         * @description Sends a message to an agent task and streams the assistant response as `text/event-stream` (SSE) using the AI SDK UIMessage chunk format. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Creates the task row when `taskId` does not exist yet. Streams are resumable: after a disconnect, reattach with `GET /agents/:agentId/tasks/:taskId/stream-message` (which returns 204 when there is nothing to resume). When a stream is already active for the task, the connection attaches as a follower of the in-flight turn. Consumer (grant-based) callers are subject to a per-grant hourly message cap (429 when exceeded).
          */
-        post: operations["ObjectsController_create"];
+        post: operations["AgentTasksController_streamMessageTaskOrCreate"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/objects/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get entity by ID */
-        get: operations["ObjectsController_findOne"];
-        put?: never;
-        post?: never;
-        /**
-         * Delete entity (soft delete)
-         * @description Soft deletes the entity. It no longer appears in reads or lists but its data is retained and can be restored.
-         */
-        delete: operations["ObjectsController_delete"];
-        options?: never;
-        head?: never;
-        /**
-         * Update entity
-         * @description Partially updates an entity. Supplied attributes are merged into the existing attribute values; fields not supplied are left unchanged.
-         */
-        patch: operations["ObjectsController_update"];
-        trace?: never;
-    };
-    "/api/objects/{id}/state": {
+    "/api/agents/{agentId}/tasks/{taskId}/stream-message/stop": {
         parameters: {
             query?: never;
             header?: never;
@@ -829,107 +778,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Change entity state
-         * @description Moves the entity to a new state. When the entity type defines transitions, the change must be a valid transition from the current state, a reason is required where the transition demands one, and any fields required by the target state must be populated. Every change is recorded in the state history.
+         * Stop active agent task stream
+         * @description Requests cancellation of the active agent turn for a task. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Optionally persists the partial assistant message (AI SDK UIMessage format) received so far so it is not lost. Idempotent: returns success even when no stream is active.
          */
-        post: operations["ObjectsController_changeState"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects/{id}/state/history": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get entity state history */
-        get: operations["ObjectsController_getStateHistory"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects/{id}/state/transitions": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get valid state transitions for entity
-         * @description Returns the current state, the transitions allowed from it, and all states defined by the entity type. When the type has no state schema, all three are empty.
-         */
-        get: operations["ObjectsController_getValidTransitions"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects/import": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Import entities from CSV/Excel data
-         * @description Imports pre-parsed rows into an entity type. Each column mapping routes a source column to a target field; map a column to "name" (or "entityName") to set the entity name, which is required. With updateExisting and matchField set, rows matching an existing entity on that attribute update it instead of creating a new one. Failed rows are reported per row without aborting the import.
-         */
-        post: operations["ObjectsController_importEntities"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects/export": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Export entities to CSV/Excel format
-         * @description Returns entities of a type as flat JSON rows ready to be rendered as CSV or Excel by the caller. Each row always contains id, name, state, createdAt and updatedAt, plus the requested attribute fields. The format field records the intended file format only; the response itself is always JSON.
-         */
-        post: operations["ObjectsController_exportEntities"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/objects/import/template/{entityTypeId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Get import template for entity type
-         * @description Returns the column headers and a sample row for importing entities of the given type. The name column is always first and required.
-         */
-        get: operations["ObjectsController_getImportTemplate"];
-        put?: never;
-        post?: never;
+        post: operations["AgentTasksController_stopStreamMessage"];
         delete?: never;
         options?: never;
         head?: never;
@@ -954,6 +806,26 @@ export interface paths {
          * @description Creates a workspace-wide knowledge base with a dedicated vector index. Embedding model, provider and dimensions default to the platform configuration when omitted.
          */
         post: operations["KnowledgeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/knowledge/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Knowledge search capabilities
+         * @description Reports whether the platform has a re-ranker configured. The admin health endpoint is SuperAdmin-only, so notebook editors read this instead.
+         */
+        get: operations["KnowledgeController_capabilities"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1008,6 +880,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/knowledge/{knowledgeId}/uploadFile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file to the knowledge base
+         * @description Stores the original file, parses it with the Document Parser and indexes it as one document. Chunks follow the document structure and keep their headings and page numbers. Supports PDF, Word (.docx), PowerPoint (.pptx), Excel (.xlsx), CSV, HTML, Markdown, plain text, JSON, XML, YAML, images (OCR) and email (.eml, .msg, with their attachments). Legacy .doc, .xls and .ppt files are rejected.
+         */
+        post: operations["KnowledgeController_uploadFileToKnowledge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/knowledge/{knowledgeId}/documents": {
         parameters: {
             query?: never;
@@ -1047,6 +939,70 @@ export interface paths {
          * @description Deletes a document group and all of its parts, including stored files and vector index entries. This action cannot be undone.
          */
         delete: operations["KnowledgeController_deleteDocumentGroup"];
+        options?: never;
+        head?: never;
+        /**
+         * Update version data of a knowledge document
+         * @description CTO-417: sets document ID, version, effective dates and owner of a document and its indexed chunks. Only documents in force (between effectiveFrom and effectiveTo) are returned by search. Fields left out are unchanged; null clears them. Answers 409 while the notebook is re-indexing, or when another document already has this document ID and version.
+         */
+        patch: operations["KnowledgeController_updateDocumentMetadata"];
+        trace?: never;
+    };
+    "/api/knowledge/{knowledgeId}/documents/{groupId}/original": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the original file of a knowledge document
+         * @description Streams the stored original (e.g. the uploaded PDF). PDFs are served inline so a viewer can open them at a page (`#page=N`); other types are served as a download. With `variant=preview`, streams the PDF preview of a Word or PowerPoint file instead (same access checks). Answers 404 when the document has no such file or the caller may not read it. Supports a single byte range (`Range: bytes=start-end`), answered with 206 Partial Content, so viewers can load large PDFs page by page.
+         */
+        get: operations["KnowledgeController_downloadOriginal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow-apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List all workflow apps
+         * @description Returns the full catalogue of app definitions, including their actions and triggers. Custom UIs use this catalogue to resolve executionPath step appId/actionId pairs to names and icons. Each action and trigger exposes declarative UI metadata (inputConfig) describing its configuration fields.
+         */
+        get: operations["WorkflowAppsController_findAll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workflow-apps/{appId}/connections/{connectionId}/connect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Connect workflow app
+         * @description Creates a connection for an app using non-interactive credentials such as an API key or basic auth username and password. OAuth2 connection types require the interactive browser flow and cannot be created through this endpoint with machine credentials.
+         */
+        post: operations["WorkflowAppsController_connectApp"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1101,7 +1057,7 @@ export interface paths {
         };
         /**
          * Get execution by ID
-         * @description Returns a single execution. The ID and startedAt timestamp are always returned; use the expansion query parameter to include further fields. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from. Request the pendingInput expansion to receive the field schemas for steps currently waiting for user input.
+         * @description Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from. Request the pendingInput expansion to receive the field schemas for steps currently waiting for user input.
          */
         get: operations["ExecutionsController_findOne"];
         put?: never;
@@ -1392,7 +1348,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tasks": {
+    "/api/object-types": {
         parameters: {
             query?: never;
             header?: never;
@@ -1400,10 +1356,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List tasks in current workspace
-         * @description Lists tasks visible to the caller, most recently updated first. Builders see every task for agents in the active workspace; grant-only callers see only the conversations they own. By default each item carries only `id`, `name`, and `isStreaming`; request additional fields with the `expansion` query parameter.
+         * Get all entity types for workspace
+         * @description Returns object types granted to the active workspace. Set includeCatalog to also list enabled types the workspace does not have, as name and description only.
          */
-        get: operations["TasksController_findAllForWorkspace"];
+        get: operations["ObjectTypesController_findAll"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1412,7 +1368,61 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/tasks/{taskId}": {
+    "/api/object-types/upsert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert entity type by deployment-wide slug
+         * @description Creates or updates an entity type identified by deployment-wide `slug`. A new slug is granted to the caller workspace. A type already granted to other workspaces is not rewritten unless the caller is a platform admin. Marks `managedByCode` by default. Prefer the CLI (`npx @lunnoa/client entity-types deploy`). Unknown instance attributes are rejected unless `allowUnknownAttributes` is true; reserved key `extensions` is always allowed.
+         */
+        post: operations["ObjectTypesController_upsertBySlug"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/object-types/slug/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get entity type by slug */
+        get: operations["ObjectTypesController_findBySlug"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/object-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get entity type by ID */
+        get: operations["ObjectTypesController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objects": {
         parameters: {
             query?: never;
             header?: never;
@@ -1420,27 +1430,48 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Get task by ID
-         * @description Returns a single task. By default the response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun` (plus `activeStreamId` when a resumable stream may still be running); request additional fields, such as the conversation `messages`, with the `expansion` query parameter.
+         * Get all entities for workspace with filtering
+         * @description Returns a paginated list of entities in the workspace, optionally filtered by type, state, or a name search.
          */
-        get: operations["TasksController_findOne"];
+        get: operations["ObjectsController_findAll"];
+        put?: never;
+        /**
+         * Create a new entity
+         * @description Creates an entity of the given type. When no state is supplied, the initial state from the entity type state schema is applied automatically.
+         */
+        post: operations["ObjectsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get entity by ID */
+        get: operations["ObjectsController_findOne"];
         put?: never;
         post?: never;
         /**
-         * Delete task by ID
-         * @description Permanently deletes a task and its messages, and returns the deleted task record.
+         * Delete entity (soft delete)
+         * @description Soft deletes the entity. It no longer appears in reads or lists but its data is retained and can be restored.
          */
-        delete: operations["TasksController_delete"];
+        delete: operations["ObjectsController_delete"];
         options?: never;
         head?: never;
         /**
-         * Update task by ID
-         * @description Updates the task name or description and returns the updated task. By default the response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun`; request additional fields with the `expansion` query parameter.
+         * Update entity
+         * @description Partially updates an entity. Supplied attributes are merged into the existing attribute values; fields not supplied are left unchanged.
          */
-        patch: operations["TasksController_update"];
+        patch: operations["ObjectsController_update"];
         trace?: never;
     };
-    "/api/agents/{agentId}/tasks": {
+    "/api/objects/{id}/state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1450,17 +1481,54 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Create task for an agent
-         * @description Creates a task (conversation thread) for an agent. Part of the Agent Runtime API; access is gated by the `agents:use` permission. When `customIdentifier` matches an existing task for the agent, that task is returned instead of creating a new one. The response carries `id`, `name`, `isStreaming`, `lastActivityAt`, and `latestRun` by default; request additional fields with the `expansion` query parameter.
+         * Change entity state
+         * @description Moves the entity to a new state. When the entity type defines transitions, the change must be a valid transition from the current state, a reason is required where the transition demands one, and any fields required by the target state must be populated. Every change is recorded in the state history.
          */
-        post: operations["AgentTasksController_create"];
+        post: operations["ObjectsController_changeState"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agentId}/tasks/{taskId}/message": {
+    "/api/objects/{id}/state/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get entity state history */
+        get: operations["ObjectsController_getStateHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objects/{id}/state/transitions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get valid state transitions for entity
+         * @description Returns the current state, the transitions allowed from it, and all states defined by the entity type. When the type has no state schema, all three are empty.
+         */
+        get: operations["ObjectsController_getValidTransitions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objects/import": {
         parameters: {
             query?: never;
             header?: never;
@@ -1470,41 +1538,17 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Send message to agent task (non-streaming)
-         * @description Sends a message to an agent task and waits for the full agent turn to finish before responding. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Creates the task row when `taskId` does not exist yet. Messages use the AI SDK UIMessage format. Consumer (grant-based) callers are subject to a per-grant hourly message cap (429 when exceeded).
+         * Import entities from CSV/Excel data
+         * @description Imports pre-parsed rows into an entity type. Each column mapping routes a source column to a target field; map a column to "name" (or "entityName") to set the entity name, which is required. With updateExisting and matchField set, rows matching an existing entity on that attribute update it instead of creating a new one. Failed rows are reported per row without aborting the import.
          */
-        post: operations["AgentTasksController_messageTaskOrCreate"];
+        post: operations["ObjectsController_importEntities"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/agents/{agentId}/tasks/{taskId}/stream-message": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Resume agent task SSE stream after disconnect
-         * @description Reattaches to an in-flight agent turn after a client disconnect. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Responds with `text/event-stream` (SSE) carrying AI SDK UIMessage chunk parts from the resumable stream, replaying from the beginning of the turn. Returns 204 when there is no active stream to resume.
-         */
-        get: operations["AgentTasksController_resumeStreamMessage"];
-        put?: never;
-        /**
-         * Send message to agent task (streaming)
-         * @description Sends a message to an agent task and streams the assistant response as `text/event-stream` (SSE) using the AI SDK UIMessage chunk format. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Creates the task row when `taskId` does not exist yet. Streams are resumable: after a disconnect, reattach with `GET /agents/:agentId/tasks/:taskId/stream-message` (which returns 204 when there is nothing to resume). When a stream is already active for the task, the connection attaches as a follower of the in-flight turn. Consumer (grant-based) callers are subject to a per-grant hourly message cap (429 when exceeded).
-         */
-        post: operations["AgentTasksController_streamMessageTaskOrCreate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/agents/{agentId}/tasks/{taskId}/stream-message/stop": {
+    "/api/objects/export": {
         parameters: {
             query?: never;
             header?: never;
@@ -1514,10 +1558,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Stop active agent task stream
-         * @description Requests cancellation of the active agent turn for a task. Part of the Agent Runtime API; access is gated by the `agents:use` permission. Optionally persists the partial assistant message (AI SDK UIMessage format) received so far so it is not lost. Idempotent: returns success even when no stream is active.
+         * Export entities to CSV/Excel format
+         * @description Returns entities of a type as flat JSON rows ready to be rendered as CSV or Excel by the caller. Each row always contains id, name, state, createdAt and updatedAt, plus the requested attribute fields. The format field records the intended file format only; the response itself is always JSON.
          */
-        post: operations["AgentTasksController_stopStreamMessage"];
+        post: operations["ObjectsController_exportEntities"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/objects/import/template/{entityTypeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get import template for entity type
+         * @description Returns the column headers and a sample row for importing entities of the given type. The name column is always first and required.
+         */
+        get: operations["ObjectsController_getImportTemplate"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1528,32 +1592,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        PublicAiModelResponseDto: {
-            /** @description Catalogue model id passed to agent deploy as `model`. Example: `gpt-5.4`. */
-            id: string;
-            /** @description Display name. */
-            name: string;
-            /** @description Always false. Agent deploy does not choose a model when `model` is omitted. */
-            isDefault: boolean;
-            /** @description Whether the model can call tools. */
-            supportsTools: boolean;
-            /** @description Whether the model accepts image input. */
-            supportsVision: boolean;
-            /** @description Whether the model exposes a reasoning mode. */
-            supportsReasoning: boolean;
-        };
-        PublicAiConnectionResponseDto: {
-            /** @description AiProviderConnection UUID. Pass as `aiConnectionId` / `defineAiConnection({ id })`. */
-            id: string;
-            /** @description Connection display name. Example: `Production OpenAI`. */
-            name: string;
-            /** @description Provider slug. Example: `featherless` or `openai`. */
-            provider: string;
-            /** @description Always false. Agent deploy does not choose a connection when `aiConnectionId` is omitted. */
-            isDefault: boolean;
-            /** @description Models this connection accepts. Inactive models are omitted. */
-            models: components["schemas"]["PublicAiModelResponseDto"][];
-        };
         AuthMethodFlagsDto: {
             /** @description True when password-based login is disabled for this deployment (via AUTH_DISABLED_METHODS). */
             passwordDisabled: boolean;
@@ -1595,6 +1633,11 @@ export interface components {
             SCIM: boolean;
             /** @description Availability of authentication methods for this deployment. */
             AUTH_METHODS: components["schemas"]["AuthMethodFlagsDto"];
+            /**
+             * @description This installation's role. Null means one installation still holds dev, UAT, and PROD.
+             * @enum {string|null}
+             */
+            installationRole: "dev" | "uat" | "prod" | null;
         };
         CreateQueueDto: {
             /** @description Human-readable name for the queue. */
@@ -2467,6 +2510,32 @@ export interface components {
             /** @description When true, synced agents and workflows can only be changed by a code push. */
             lockCodeSyncedResources: boolean;
         };
+        PublicAiModelResponseDto: {
+            /** @description Catalogue model id passed to agent deploy as `model`. Example: `gpt-5.4`. */
+            id: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Always false. Agent deploy does not choose a model when `model` is omitted. */
+            isDefault: boolean;
+            /** @description Whether the model can call tools. */
+            supportsTools: boolean;
+            /** @description Whether the model accepts image input. */
+            supportsVision: boolean;
+            /** @description Whether the model exposes a reasoning mode. */
+            supportsReasoning: boolean;
+        };
+        PublicAiConnectionResponseDto: {
+            /** @description AiProviderConnection UUID. Pass as `aiConnectionId` / `defineAiConnection({ id })`. */
+            id: string;
+            /** @description Connection display name. Example: `Production OpenAI`. */
+            name: string;
+            /** @description Provider slug. Example: `featherless` or `openai`. */
+            provider: string;
+            /** @description Always false. Agent deploy does not choose a connection when `aiConnectionId` is omitted. */
+            isDefault: boolean;
+            /** @description Models this connection accepts. Inactive models are omitted. */
+            models: components["schemas"]["PublicAiModelResponseDto"][];
+        };
         AgentSlugOrIdDto: {
             /**
              * @description Workspace slug. Send exactly one of slug or id.
@@ -2561,6 +2630,8 @@ export interface components {
             enablePlanning?: boolean;
             /** @description Gate heavy tools until the user approves a runtime plan. */
             requirePlanApproval?: boolean;
+            /** @description CTO-599: approval cases for write, send and delete tool calls. Null turns it off. */
+            toolApprovalPolicy?: Record<string, never> | null;
             /** @description Offload oversized tool results. */
             enableToolResultOffload?: boolean;
             /** @description Byte threshold for tool-result offload. */
@@ -2587,6 +2658,60 @@ export interface components {
             webAccess?: boolean | null;
             /** @description Outbound phone access. Null removes the phone-access row. */
             phoneAccess?: boolean | null;
+        };
+        UpsertAgentSkillDto: {
+            /** @description Workspace skill slug. */
+            slug: string;
+            /** @description Defaults to true. */
+            enabled?: boolean;
+            /** @description Skill configuration object. Null clears it. Do not put secrets here. */
+            configuration?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        UpsertAgentDriveDto: {
+            /** @enum {string} */
+            provider: "GOOGLE_DRIVE" | "MICROSOFT_ONEDRIVE" | "LUNNOA_STORAGE";
+            folderId: string;
+            folderName: string;
+            /**
+             * Format: uuid
+             * @description Required for Google Drive and OneDrive. Omit for Lunnoa storage.
+             */
+            connectionId?: string;
+            /** Format: uuid */
+            knowledgeId?: string;
+        };
+        UpsertAgentShareDto: {
+            /** @enum {string} */
+            scope: "USER" | "WORKSPACE" | "ROLE";
+            /**
+             * Format: uuid
+             * @description A member of the agent's workspace (USER scope).
+             */
+            userId?: string;
+            /**
+             * Format: uuid
+             * @description A role available in the agent's workspace (ROLE scope).
+             */
+            roleId?: string;
+            maxMessagesPerHour?: number;
+        };
+        UpsertAgentPublicShareDto: {
+            enabled: boolean;
+            maxMessagesPerHour?: number;
+            /** @description ISO-8601 expiry. Null clears it. */
+            expiresAt?: string | null;
+            /** @description True keeps an existing password. False clears it. The password itself is not accepted. */
+            passwordProtected?: boolean;
+        };
+        UpsertAgentScopedRefDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description Stored on the object link. The agent runtime does not enforce it yet. */
+            scope?: {
+                [key: string]: unknown;
+            } | null;
         };
         UpsertAgentBySlugDto: {
             /**
@@ -2631,6 +2756,24 @@ export interface components {
             tools?: components["schemas"]["UpsertAgentToolDto"][];
             /** @description Agent settings. Omitted keys are left unchanged on update. */
             settings?: components["schemas"]["UpsertAgentSettingsDto"];
+            /** @description Profile image URL. Null clears it. Max 255 characters. */
+            profileImageUrl?: string | null;
+            /** @description Builder canvas positions, `{ [nodeId]: { x, y } }`. Null clears them. */
+            canvas?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Skills enabled on the agent, by slug. An empty list removes them all. */
+            skills?: components["schemas"]["UpsertAgentSkillDto"][];
+            /** @description Drive working folder. Null removes the mount. */
+            drive?: components["schemas"]["UpsertAgentDriveDto"] | null;
+            /** @description Authenticated share grants. An empty list removes them all. The public link token is not included. */
+            shares?: components["schemas"]["UpsertAgentShareDto"][];
+            /** @description Public link settings. Null removes the link. The token and password are not accepted. */
+            publicShare?: components["schemas"]["UpsertAgentPublicShareDto"] | null;
+            /** @description Object links. When sent, replaces objectIds. Optional scope is stored and not enforced. */
+            objects?: components["schemas"]["UpsertAgentScopedRefDto"][];
+            /** @description Object type links. When sent, replaces objectTypeIds. */
+            objectTypes?: components["schemas"]["UpsertAgentScopedRefDto"][];
             /**
              * @description How code owns this agent. Defaults to generated on this endpoint.
              * @enum {string}
@@ -2747,6 +2890,8 @@ export interface components {
             enableToolResultOffload?: boolean;
             /** @description Byte threshold for tool-result offload. Included when `expansion=toolResultOffloadThresholdBytes` is requested. */
             toolResultOffloadThresholdBytes?: number;
+            /** @description Strict grounding and abstention settings for knowledge answers: `{ strictGrounding, abstentionThreshold, abstentionMessage, unavailableMessage, guardrails? }`. `unavailableMessage` is the reply when the knowledge search fails. `guardrails` holds the output guard, extraction refusal, citation gate and tool error masking switches (all on when omitted). Included when `expansion=knowledgeGrounding` is requested. */
+            knowledgeGrounding?: Record<string, never> | null;
             /** @description Whether long-horizon mode is enabled. Included when `expansion=longHorizonMode` is requested. */
             longHorizonMode?: boolean;
             /** @description prepareStep safety-net policy ids. Included when `expansion=enabledToolPolicies` is requested. */
@@ -2755,6 +2900,8 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
+            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;
             /** @description Optional max tokens per run hint for long-horizon mode. Included when `expansion=longHorizonMaxTokensPerRun` is requested. */
@@ -3016,6 +3163,8 @@ export interface components {
             enableToolResultOffload?: boolean;
             /** @description Byte threshold for tool-result offload. Included when `expansion=toolResultOffloadThresholdBytes` is requested. */
             toolResultOffloadThresholdBytes?: number;
+            /** @description Strict grounding and abstention settings for knowledge answers: `{ strictGrounding, abstentionThreshold, abstentionMessage, unavailableMessage, guardrails? }`. `unavailableMessage` is the reply when the knowledge search fails. `guardrails` holds the output guard, extraction refusal, citation gate and tool error masking switches (all on when omitted). Included when `expansion=knowledgeGrounding` is requested. */
+            knowledgeGrounding?: Record<string, never> | null;
             /** @description Whether long-horizon mode is enabled. Included when `expansion=longHorizonMode` is requested. */
             longHorizonMode?: boolean;
             /** @description prepareStep safety-net policy ids. Included when `expansion=enabledToolPolicies` is requested. */
@@ -3024,6 +3173,8 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
+            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;
             /** @description Optional max tokens per run hint for long-horizon mode. Included when `expansion=longHorizonMaxTokensPerRun` is requested. */
@@ -3192,6 +3343,483 @@ export interface components {
                 [key: string]: unknown;
             };
         };
+        TaskListItemResponseDto: {
+            /**
+             * @description Task ID (UUID)
+             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+             */
+            id: string;
+            /**
+             * @description Task name
+             * @example Summarise the Q3 sales figures
+             */
+            name: string;
+            /** @description True when a UI stream is currently in progress for this task */
+            isStreaming: boolean;
+            /** @description Task description. Included when `expansion=description` is requested. */
+            description?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string;
+            /** @description Conversation messages ordered oldest first. Included when `expansion=messages` is requested. */
+            messages?: {
+                id?: string;
+                /** @description Message content in AI SDK UIMessage part format */
+                content?: {
+                    [key: string]: unknown;
+                } | {
+                    [key: string]: unknown;
+                }[] | string;
+                /** @enum {string} */
+                role?: "system" | "user" | "assistant" | "function" | "data" | "tool";
+                /** Format: date-time */
+                createdAt?: string;
+                data?: {
+                    [key: string]: unknown;
+                } | null;
+            }[];
+            /** @description Agent the task belongs to. Included when `expansion=agent` is requested. */
+            agent?: {
+                id?: string;
+                name?: string;
+            };
+        };
+        TaskLatestRunDto: {
+            /**
+             * @description Run ID (also the resumable stream ID)
+             * @example 9b2f4c6d-1e3a-4b5c-8d7e-0f1a2b3c4d5e
+             */
+            id: string;
+            /**
+             * @description Run status
+             * @enum {string}
+             */
+            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
+            /** @description Error message when the run failed */
+            errorMessage: string | null;
+            /**
+             * Format: date-time
+             * @description When the run finished
+             */
+            finishedAt: string | null;
+        };
+        TaskResponseDto: {
+            /**
+             * @description Task ID (UUID)
+             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+             */
+            id: string;
+            /**
+             * @description Task name
+             * @example Summarise the Q3 sales figures
+             */
+            name: string;
+            /** @description True when a UI stream is currently in progress for this task */
+            isStreaming: boolean;
+            /**
+             * Format: date-time
+             * @description Timestamp of the last activity on the task
+             */
+            lastActivityAt: string | null;
+            /** @description Present when a resumable UI stream may still be running. Pass to `GET /agents/:agentId/tasks/:taskId/stream-message` to resume. */
+            activeStreamId?: string;
+            /** @description Durable outcome of the most recent agent-turn run. Omitted when the task has never run. */
+            latestRun?: components["schemas"]["TaskLatestRunDto"];
+            /** @description Runtime todo/plan for this task when the agent has planning enabled (CTO-258). Always returned from the single-task endpoints. */
+            runtimePlan?: {
+                id?: string;
+                content?: string;
+                /** @enum {string} */
+                status?: "pending" | "in_progress" | "completed" | "cancelled";
+                /** Format: date-time */
+                updatedAt?: string;
+            }[] | null;
+            /**
+             * Format: date-time
+             * @description When the current runtime plan was approved (HITL). Null until approved or after the plan is rewritten.
+             */
+            planApprovedAt?: string | null;
+            /** @description Task description. Included when `expansion=description` is requested. */
+            description?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string;
+            /** @description Client-supplied deduplication identifier. Included when `expansion=customIdentifier` is requested. */
+            customIdentifier?: string | null;
+            /** @description Conversation messages ordered oldest first. Included when `expansion=messages` is requested. */
+            messages?: {
+                id?: string;
+                /** @description Message content in AI SDK UIMessage part format */
+                content?: {
+                    [key: string]: unknown;
+                } | {
+                    [key: string]: unknown;
+                }[] | string;
+                /** @enum {string} */
+                role?: "system" | "user" | "assistant" | "function" | "data" | "tool";
+                /** Format: date-time */
+                createdAt?: string;
+                data?: {
+                    [key: string]: unknown;
+                } | null;
+            }[];
+            /** @description Agent the task belongs to. Included when `expansion=agent` is requested. */
+            agent?: {
+                id?: string;
+                name?: string;
+            };
+        };
+        UpdateTaskDto: {
+            /**
+             * @description New task name
+             * @example Summarise the Q3 sales figures
+             */
+            name?: string;
+            /**
+             * @description New task description
+             * @example Conversation covering the Q3 regional sales report
+             */
+            description?: string;
+            /** @description Approve (true) or clear (false) the current runtime plan for plan-before-execute gating. */
+            approvePlan?: boolean;
+        };
+        DeletedTaskResponseDto: {
+            /**
+             * @description Task ID (UUID)
+             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
+             */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp
+             */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp
+             */
+            updatedAt: string;
+            /**
+             * @description Task name
+             * @example Summarise the Q3 sales figures
+             */
+            name: string;
+            /** @description Task description */
+            description: string | null;
+            /** @description ID of the agent the task belonged to */
+            FK_agentId: string;
+            /** @description Client-supplied deduplication identifier */
+            customIdentifier: string | null;
+            /** @description Resumable stream ID that was active when the task was deleted, if any */
+            activeStreamId: string | null;
+            /**
+             * Format: date-time
+             * @description Timestamp of the last activity on the task
+             */
+            lastActivityAt: string | null;
+            /** @description Workspace user who owned the conversation. Null for legacy or builder-created tasks without owner attribution. */
+            FK_ownerWorkspaceUserId: string | null;
+        };
+        CreateTaskDto: {
+            /**
+             * @description Task name shown in the task list
+             * @example Summarise the Q3 sales figures
+             */
+            name: string;
+            /**
+             * @description Optional task description
+             * @example Conversation covering the Q3 regional sales report
+             */
+            description?: string;
+            /**
+             * @description Client-supplied identifier used to deduplicate tasks for an agent. When a task with this identifier already exists, that task is returned instead of creating a new one.
+             * @example crm-ticket-1042
+             */
+            customIdentifier?: string;
+        };
+        MessageTaskDto: {
+            /** @description Conversation messages in AI SDK UI format */
+            messages: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * @description Loop to run. Omit or send `preview` for an app, public chat, or workflow turn (10 model rounds). `builder` is the agent-editor interview and stops after 4 rounds.
+             * @example preview
+             * @enum {string}
+             */
+            chatMode?: "builder" | "preview";
+            /**
+             * @description Optional attachment data for the message
+             * @example {
+             *       "imageUrl": "https://example.com/image.png"
+             *     }
+             */
+            data?: Record<string, never>;
+            /**
+             * @description Answer to an "ask before sending" personal-data prompt. Applies to this message only.
+             * @enum {string}
+             */
+            piiResolution?: "anonymize" | "fallback";
+        };
+        StreamMessageStopDto: {
+            /** @description Partial assistant message to persist when stopping a stream */
+            assistantMessage?: {
+                [key: string]: unknown;
+            };
+        };
+        CreateKnowledgeDto: {
+            /** @description Name of the knowledge base. */
+            name: string;
+            /** @description Description of the knowledge base. */
+            description?: string;
+            /** @description Default chunk overlap in words. Must be provided together with chunkSize and cannot exceed 50% of it. */
+            chunkOverlap?: number;
+            /** @description Default chunk size in words (50 to 2000). Must be provided together with chunkOverlap. */
+            chunkSize?: number;
+            /** @description Embedding model to use. Defaults to the platform-configured embedding model. */
+            embeddingModel?: string;
+            /** @description Embedding provider to use. Defaults to the platform-configured embedding provider. */
+            embeddingProvider?: string;
+            /** @description Embedding vector dimensions. Defaults to the platform-configured dimensions. With aiConnectionId, one of the sizes the connection allows for the model; omitted, the connection default. */
+            dimensions?: number;
+            /** @description AI connection to take the embedding model from, as for agents. Set together with embeddingModelId; the user must be allowed to use the connection. Omitted: the platform default model. */
+            aiConnectionId?: string;
+            /** @description Embedding model of aiConnectionId (catalogue model id, e.g. text-embedding-3-small). The notebook keeps it until it is moved to another model by a re-index. */
+            embeddingModelId?: string;
+            /**
+             * @description VECTOR searches by meaning only. HYBRID mixes keyword and meaning. Defaults to HYBRID.
+             * @enum {string}
+             */
+            searchMode?: "VECTOR" | "HYBRID";
+            /** @description Hybrid balance. 0 is keyword only, 1 is meaning only. Defaults to 0.5. Used when searchMode is HYBRID. */
+            hybridAlpha?: number;
+            /** @description How many chunks hybrid search fetches before re-ranking. Defaults to 30. Must be at least topK. */
+            candidatePool?: number;
+            /** @description How many chunks are passed to the model. Defaults to 5. Cannot exceed candidatePool. */
+            topK?: number;
+            /** @description Re-rank hybrid candidates when a SuperAdmin has configured a re-ranker. Defaults to true. Ignored for VECTOR search. */
+            rerankEnabled?: boolean;
+        };
+        KnowledgeCountDto: {
+            /** @description Number of vector references stored in this knowledge base. */
+            vectorRefs: number;
+        };
+        KnowledgeVectorRefSummaryDto: {
+            /** @description Vector reference ID. */
+            id: string;
+            /** @description ID of the knowledge base the vector reference belongs to. */
+            FK_knowledgeId: string;
+        };
+        KnowledgeUsageDto: {
+            /** @description Total prompt tokens consumed when embedding content into this knowledge base. */
+            promptTokens: number;
+        };
+        KnowledgeWorkspaceDto: {
+            /** @description Workspace ID. */
+            id: string;
+            /** @description Workspace name. */
+            name: string;
+        };
+        KnowledgeResponseDto: {
+            /** @description Knowledge base ID. */
+            id: string;
+            /** @description Knowledge base name. */
+            name: string;
+            /** @description Knowledge base description. Included when `expansion=description` is requested. */
+            description?: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string;
+            /** @description Name of the underlying vector index collection. Included when `expansion=indexName` is requested. */
+            indexName?: string;
+            /** @description Default chunk size in words used when uploading text. Included when `expansion=chunkSize` is requested. */
+            chunkSize?: number;
+            /** @description Default chunk overlap in words used when uploading text. Included when `expansion=chunkOverlap` is requested. */
+            chunkOverlap?: number;
+            /** @description Embedding model used for this knowledge base. Included when `expansion=embeddingModel` is requested. */
+            embeddingModel?: string;
+            /** @description Embedding provider used for this knowledge base. Included when `expansion=embeddingProvider` is requested. */
+            embeddingProvider?: string;
+            /** @description Embedding vector dimensions. Included when `expansion=dimensions` is requested. */
+            dimensions?: number;
+            /**
+             * @description VECTOR searches by meaning only. HYBRID mixes keyword and meaning.
+             * @enum {string}
+             */
+            searchMode: "VECTOR" | "HYBRID";
+            /** @description Hybrid balance. 0 is keyword only, 1 is meaning only. Used when searchMode is HYBRID. */
+            hybridAlpha: number;
+            /** @description How many chunks hybrid search fetches before re-ranking. At least topK. */
+            candidatePool: number;
+            /** @description How many chunks are passed to the model. */
+            topK: number;
+            /** @description Whether hybrid results are re-ranked when a re-ranker is configured. */
+            rerankEnabled: boolean;
+            /** @description Aggregate counts. Included when `expansion=countVectorRefs` is requested. */
+            _count?: components["schemas"]["KnowledgeCountDto"];
+            /** @description Vector references stored in this knowledge base. Included when `expansion=vectorRefs` is requested. */
+            vectorRefs?: components["schemas"]["KnowledgeVectorRefSummaryDto"][];
+            /** @description Embedding token usage. Included when `expansion=usage` is requested. */
+            usage?: components["schemas"]["KnowledgeUsageDto"];
+            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
+            workspace?: components["schemas"]["KnowledgeWorkspaceDto"];
+        };
+        KnowledgeCapabilitiesDto: {
+            /** @description True when a SuperAdmin has configured a re-rank model. Does not include the model id. */
+            rerankAvailable: boolean;
+        };
+        UpdateKnowledgeDto: {
+            /** @description Name of the knowledge base. */
+            name?: string;
+            /** @description Description of the knowledge base. */
+            description?: string;
+            /** @description Default chunk overlap in words. Must be provided together with chunkSize and cannot exceed 50% of it. */
+            chunkOverlap?: number;
+            /** @description Default chunk size in words (50 to 2000). Must be provided together with chunkOverlap. */
+            chunkSize?: number;
+            /** @description Embedding model to use. Defaults to the platform-configured embedding model. */
+            embeddingModel?: string;
+            /** @description Embedding provider to use. Defaults to the platform-configured embedding provider. */
+            embeddingProvider?: string;
+            /** @description Embedding vector dimensions. Defaults to the platform-configured dimensions. With aiConnectionId, one of the sizes the connection allows for the model; omitted, the connection default. */
+            dimensions?: number;
+            /** @description AI connection to take the embedding model from, as for agents. Set together with embeddingModelId; the user must be allowed to use the connection. Omitted: the platform default model. */
+            aiConnectionId?: string;
+            /** @description Embedding model of aiConnectionId (catalogue model id, e.g. text-embedding-3-small). The notebook keeps it until it is moved to another model by a re-index. */
+            embeddingModelId?: string;
+            /**
+             * @description VECTOR searches by meaning only. HYBRID mixes keyword and meaning. Defaults to HYBRID.
+             * @enum {string}
+             */
+            searchMode?: "VECTOR" | "HYBRID";
+            /** @description Hybrid balance. 0 is keyword only, 1 is meaning only. Defaults to 0.5. Used when searchMode is HYBRID. */
+            hybridAlpha?: number;
+            /** @description How many chunks hybrid search fetches before re-ranking. Defaults to 30. Must be at least topK. */
+            candidatePool?: number;
+            /** @description How many chunks are passed to the model. Defaults to 5. Cannot exceed candidatePool. */
+            topK?: number;
+            /** @description Re-rank hybrid candidates when a SuperAdmin has configured a re-ranker. Defaults to true. Ignored for VECTOR search. */
+            rerankEnabled?: boolean;
+        };
+        SaveUploadedTextToKnowledgeDto: {
+            /** @description Name of the document. Multi-part uploads are suffixed with the part number. */
+            name: string;
+            /** @description Raw text content to embed into the knowledge base. */
+            text: string;
+            /** @description Chunk overlap in words. Roughly 10% of chunkSize is recommended. */
+            chunkOverlap: number;
+            /** @description Chunk size in words used to split the text before embedding. */
+            chunkSize: number;
+        };
+        KnowledgeDocumentResponseDto: {
+            /** @description Document ID. For `group` documents this is the vector reference group ID; for `standalone` documents it is the vector reference ID. */
+            id: string;
+            /** @description Document name. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp.
+             */
+            createdAt: string;
+            /** @description Number of parts (chunks) the document was split into. */
+            partCount: number;
+            /**
+             * @description Whether the document is a multi-part group or a standalone single-part upload.
+             * @enum {string}
+             */
+            type: "group" | "standalone";
+            /** @description CTO-417: document ID shared by all versions, e.g. "AW-012". */
+            documentKey?: string | null;
+            /** @description CTO-417: version label, e.g. "3". */
+            version?: string | null;
+            /**
+             * Format: date-time
+             * @description CTO-417: first day the document is in force.
+             */
+            effectiveFrom?: string | null;
+            /**
+             * Format: date-time
+             * @description CTO-417: first day the document is no longer in force.
+             */
+            effectiveTo?: string | null;
+            /** @description CTO-417: person or unit responsible for the document. */
+            owner?: string | null;
+            /** @description CTO-417: in force now. Only current documents are returned by search. */
+            isCurrent?: boolean;
+            /** @description CTO-417: ID of the version that replaced this one. */
+            supersededById?: string | null;
+        };
+        KnowledgeDocumentGroupVectorRefDto: {
+            /** @description Vector reference ID. */
+            id: string;
+            /** @description Vector reference name, including the part suffix for multi-part uploads. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp.
+             */
+            createdAt: string;
+            /** @description Part number within the group, or null for single-part uploads. */
+            part: number | null;
+            /** @description Storage path of the raw text for this part. */
+            s3Link: string | null;
+        };
+        KnowledgeDocumentGroupResponseDto: {
+            /** @description Document group ID. */
+            id: string;
+            /** @description Document group name, or null for legacy groups without a stored name. */
+            name: string | null;
+            /**
+             * Format: date-time
+             * @description Creation timestamp.
+             */
+            createdAt: string;
+            /** @description ID of the knowledge base the group belongs to, or null for legacy groups. */
+            FK_knowledgeId: string | null;
+            /** @description Link to the document in its source system (e.g. SharePoint) for synced documents, otherwise null. */
+            externalUrl: string | null;
+            /** @description Vector references (parts) in the group, ordered by part number. */
+            vectorRefs: components["schemas"]["KnowledgeDocumentGroupVectorRefDto"][];
+        };
+        UpdateKnowledgeDocumentMetadataDto: {
+            /** @description Document ID shared by all versions, e.g. "AW-012". A new upload with the same ID replaces this version. */
+            documentKey?: string | null;
+            /** @description Version label shown in citations, e.g. "3". */
+            version?: string | null;
+            /**
+             * Format: date
+             * @description First day the document is in force.
+             */
+            effectiveFrom?: string | null;
+            /**
+             * Format: date
+             * @description First day the document is no longer in force. Must be after effectiveFrom.
+             */
+            effectiveTo?: string | null;
+            /** @description Person or unit responsible for the document. */
+            owner?: string | null;
+        };
         WorkflowAppResponseDto: {
             /** @description App ID, e.g. `gmail`. Matches the appId used in workflow execution steps. */
             id: string;
@@ -3219,6 +3847,390 @@ export interface components {
             connections: {
                 [key: string]: unknown;
             }[];
+        };
+        ManuallyRunWorkflowInputDataDto: {
+            /**
+             * @description Values for the custom input fields configured on the workflow "Manually Run" trigger, keyed by field ID. Pass an empty object when the trigger defines no custom input fields.
+             * @example {
+             *       "customerEmail": "jane@example.com",
+             *       "priority": "high"
+             *     }
+             */
+            inputData: {
+                [key: string]: unknown;
+            };
+        };
+        ExecuteWorkflowResponseDto: {
+            /** @description ID of the newly created execution. Poll GET /executions/{executionId} to track progress. */
+            id: string;
+        };
+        ExecutionWorkspaceSummaryDto: {
+            /** @description Workspace ID */
+            id: string;
+            /** @description Workspace name */
+            name: string;
+        };
+        ExecutionWorkflowSummaryDto: {
+            /** @description Workflow ID */
+            id: string;
+            /** @description Workflow name */
+            name: string;
+            /** @description The workspace the workflow belongs to. Included when `expansion=workspace` is requested alongside `workflow`. */
+            workspace?: components["schemas"]["ExecutionWorkspaceSummaryDto"];
+        };
+        ExecutionPathStepDto: {
+            /** @description ID of the workflow node this step represents */
+            nodeId: string;
+            /** @description Human-friendly node name */
+            label: string;
+            /** @description ID of the app the node belongs to */
+            appId: string;
+            /** @description Action ID, present when the step is an action node */
+            actionId?: string;
+            /** @description Trigger ID, present when the step is the trigger node */
+            triggerId?: string;
+            /**
+             * @description Step status. NEEDS_INPUT indicates the step is paused waiting for user input.
+             * @enum {string}
+             */
+            status: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "RETRYING" | "WAITING";
+            /** @description Status detail message for the step */
+            statusMessage?: string;
+            /** @description Timestamp when the step started */
+            startTime?: string;
+            /** @description Timestamp when the step finished */
+            endTime?: string;
+            /** @description nodeId this step is an iteration of (set on loop child entries) */
+            iterationOf?: string;
+            /** @description Index of the loop iteration this step belongs to */
+            iterationIndex?: number;
+            /** @description On the collapsed loop parent entry: how many times the loop ran (or is planned to run) */
+            iterationCount?: number;
+            /**
+             * @description Approval status when this step is a Request Approval node awaiting or past a decision
+             * @enum {string}
+             */
+            approvalStatus?: "pending" | "partially_approved" | "approved" | "rejected" | "expired";
+            /** @description Number of approve decisions received so far */
+            approvalsReceived?: number;
+            /** @description How many approvals are required before the workflow continues */
+            approvalsRequired?: number;
+        };
+        PendingInputFieldDto: {
+            /** @description Field ID used as the key when submitting input */
+            id: string;
+            /** @description Human-readable field label */
+            label: string;
+            /** @description Field input type from the workflow builder (e.g. text, number, select) */
+            inputType: string;
+            /** @description Whether the field must be provided to resume */
+            required: boolean;
+            /** @description Optional helper text for the field */
+            description?: string;
+            /** @description Selectable options when the field is a select-like input */
+            options?: {
+                label?: string;
+                value?: string;
+            }[];
+        };
+        PendingInputDto: {
+            /** @description ID of the waiting workflow node */
+            nodeId: string;
+            /** @description Human-friendly node name */
+            label: string;
+            /** @description Action ID of the waiting node, when it is an action step */
+            actionId?: string;
+            /** @description Optional instructions configured on the waiting node */
+            instructions?: string;
+            /** @description Fields the custom UI should collect. Submit values keyed by field `id` to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. */
+            fields: components["schemas"]["PendingInputFieldDto"][];
+        };
+        ExecutionActorDto: {
+            /** @description User id */
+            id: string;
+            /** @description Display name */
+            name: string;
+        };
+        ExecutionResponseDto: {
+            /** @description Execution ID */
+            id: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the execution started. Always returned by GET /executions/{executionId}; included in list responses when `expansion=startedAt` is requested.
+             */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when the execution stopped. Included when `expansion=stoppedAt` is requested.
+             */
+            stoppedAt?: string | null;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string | null;
+            /** @description Sequential execution number within the workflow. Included when `expansion=executionNumber` is requested. */
+            executionNumber?: number;
+            /** @description Raw execution node state (JSON). Included when `expansion=nodes` is requested. Most integrations should prefer the `executionPath` expansion instead. */
+            nodes?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Raw execution edge state (JSON). Included when `expansion=edges` is requested. */
+            edges?: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * @description Overall execution status. Included when `expansion=status` is requested.
+             * @enum {string}
+             */
+            status?: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "CANCELLED" | "WAITING";
+            /** @description Human-readable status detail. Included when `expansion=statusMessage` is requested. */
+            statusMessage?: string | null;
+            /** @description Final output of the execution (JSON). Included when `expansion=output` is requested. */
+            output?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Format: date-time
+             * @description Timestamp when a waiting execution is scheduled to continue. Included when `expansion=continueExecutionAt` is requested.
+             */
+            continueExecutionAt?: string | null;
+            /**
+             * @description Editor orientation of the workflow canvas at execution time. Included when `expansion=orientation` is requested.
+             * @enum {string}
+             */
+            workflowOrientation?: "HORIZONTAL" | "VERTICAL";
+            /** @description Variables captured during the execution (JSON). Included when `expansion=executionVariables` is requested. */
+            executionVariables?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description The workflow the execution belongs to. Included when `expansion=workflow` is requested. */
+            workflow?: components["schemas"]["ExecutionWorkflowSummaryDto"];
+            /** @description Business-readable, ordered representation of the executed (or queued) steps, derived from the raw node and edge state: step labels, per-step status (including NEEDS_INPUT for steps paused awaiting user input), start and end timings, and loop iteration metadata. Custom UIs render execution progress from this field. Included when `expansion=executionPath` is requested. Only returned by GET /executions/{executionId}. */
+            executionPath?: components["schemas"]["ExecutionPathStepDto"][];
+            /** @description Field schemas for steps currently paused in NEEDS_INPUT. Each entry includes the waiting nodeId, label, optional instructions, and the fields to collect. Submit values keyed by field id to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. Included when `expansion=pendingInput` is requested. Only returned by GET /executions/{executionId}. Null when no step is waiting for input. */
+            pendingInput?: components["schemas"]["PendingInputDto"][] | null;
+            /**
+             * @description How the execution was started. `WORKFLOW` for graph runs; `SDK` for ad-hoc single-action runs from the Public API / client SDK. Included when `expansion=source` is requested.
+             * @enum {string}
+             */
+            source?: "WORKFLOW" | "SDK";
+            /** @description Optional display name (set for ad-hoc SDK runs). Included when `expansion=name` is requested. */
+            name?: string | null;
+            /** @description App account the run executes as. Always returned by GET /executions/{executionId}. Null when a person started the run themselves. */
+            runAs?: components["schemas"]["ExecutionActorDto"] | null;
+            /** @description Person who started the run from an app. Always returned by GET /executions/{executionId}. Null when no app request started it. */
+            startedBy?: components["schemas"]["ExecutionActorDto"] | null;
+        };
+        RunActionDto: {
+            /** @description Workflow app id (catalogue slug), e.g. `http`, `gmail`. */
+            appId: string;
+            /** @description Action id within the app, e.g. `http_action_send-request`. Discover via GET /workflow-apps (`actions[].id` / `inputConfig`). */
+            actionId: string;
+            /** @description Connection instance UUID (`Connection.id`). Required when the action needs a connection and the workspace has more than one connection for the app with no single workspace default. When omitted: sole usable connection for the app is used; else the workspace default (`isDefault`); else 400 with candidates. Never silently picks among multiple non-default connections. */
+            connectionId?: string;
+            /** @description Action input fields (mirrors the action `inputConfig` keys). Combined with `connectionId` into the action configValue. */
+            input?: {
+                [key: string]: unknown;
+            };
+            /** @description Optional display name for the ad-hoc Execution. */
+            name?: string;
+        };
+        RunActionResponseDto: {
+            /** @description ID of the ad-hoc Execution. Use GET /executions/{executionId} (with expansion=executionPath) to re-read progress. */
+            id: string;
+            /**
+             * @description Final execution status after the single action step.
+             * @enum {string}
+             */
+            status: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "CANCELLED" | "WAITING";
+            /** @description Human-readable status detail. */
+            statusMessage?: string | null;
+            /** @description Action output on success (same shape as a workflow step output). Null on failure or when the run paused. */
+            output?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description Single-step executionPath for the ad-hoc run (label, status, timings). */
+            executionPath?: components["schemas"]["ExecutionPathStepDto"][];
+        };
+        RunStepDto: {
+            /** @description Name later steps use in ={{step:<key>,path}}. Ad-hoc runs have no trigger. */
+            key?: string;
+            /** @description Workflow app id (catalogue slug), e.g. `http`, `gmail`. */
+            appId: string;
+            /** @description Action id within the app, e.g. `http_action_send-request`. Discover via GET /workflow-apps. */
+            actionId: string;
+            /** @description Connection instance UUID. When omitted, the platform resolves: sole usable connection for the app, else the workspace default (`isDefault`), else 400 with candidates. */
+            connectionId?: string;
+            /** @description Action input fields (mirrors the action `inputConfig` keys). */
+            input?: {
+                [key: string]: unknown;
+            };
+            /** @description Optional display name for this step. */
+            name?: string;
+        };
+        StartRunDto: {
+            /** @description Linear catalogue-action steps. Executed as one multi-step Execution with `source: SDK` (not a soft batch / correlation id). */
+            steps: components["schemas"]["RunStepDto"][];
+            /** @description Optional display name for the ad-hoc Execution. */
+            name?: string;
+        };
+        CreateVariableDto: {
+            /** @description Name of the variable. */
+            name: string;
+            /** @description Description of the variable. */
+            description?: string;
+            /**
+             * @description Scope of the variable (system or workspace).
+             * @enum {string}
+             */
+            type: "system" | "workspace";
+            /**
+             * @description Data type of the variable value.
+             * @enum {string}
+             */
+            dataType: "string" | "number" | "boolean" | "date" | "json";
+            /** @description Variable value, submitted as a string. Values with dataType `number` are converted to numbers on save. */
+            value: string;
+        };
+        VariableWorkspaceDto: {
+            /** @description Workspace ID. */
+            id: string;
+            /** @description Workspace name. */
+            name: string;
+        };
+        VariableResponseDto: {
+            /** @description Variable ID. */
+            id: string;
+            /** @description Variable name. */
+            name: string;
+            /**
+             * @description Data type of the variable value.
+             * @enum {string}
+             */
+            dataType: "string" | "number" | "boolean" | "date" | "json";
+            /**
+             * @description Scope of the variable (system or workspace).
+             * @enum {string}
+             */
+            type: "system" | "workspace";
+            /** @description Variable value. Included when `expansion=value` is requested. */
+            value?: Record<string, never>;
+            /** @description Variable description. Included when `expansion=description` is requested. */
+            description?: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string;
+            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
+            workspace?: components["schemas"]["VariableWorkspaceDto"];
+        };
+        UpdateVariableDto: {
+            /** @description Name of the variable. */
+            name?: string;
+            /** @description Description of the variable. */
+            description?: string;
+            /**
+             * @description Scope of the variable (system or workspace).
+             * @enum {string}
+             */
+            type?: "system" | "workspace";
+            /**
+             * @description Data type of the variable value.
+             * @enum {string}
+             */
+            dataType?: "string" | "number" | "boolean" | "date" | "json";
+            /** @description Variable value, submitted as a string. Values with dataType `number` are converted to numbers on save. */
+            value?: string;
+        };
+        UpsertTableBySlugDto: {
+            /** @description Display name of the table. */
+            name?: string;
+            /** @description What the table contains. Agents use this to choose a table. */
+            description?: string;
+            /** @description Column names: [{ key }]. */
+            columns?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Rows as objects keyed by column name. */
+            rows?: {
+                [key: string]: unknown;
+            }[];
+            /** @description Stable workspace-unique key. Used as the upsert key. */
+            slug: string;
+            /** @description Marks the table as code-managed. Defaults to true on upsert. */
+            managedByCode?: boolean;
+        };
+        TableColumnDto: {
+            /** @description Column key used in rows. */
+            key: string;
+            /** @description Display label. */
+            label: string;
+        };
+        TableResponseDto: {
+            /** @description Table ID. */
+            id: string;
+            /** @description Display name. */
+            name: string;
+            /** @description Stable key, unique within the workspace. */
+            slug: string;
+            /** @description What the table contains. */
+            description?: string | null;
+            /** @description Whether the table is managed by code (CLI / API upsert). */
+            managedByCode: boolean;
+            /** @description Columns. Returned by get and upsert, not by list. */
+            columns?: components["schemas"]["TableColumnDto"][];
+            /** @description Rows keyed by column key. Returned by get and upsert, not by list. */
+            rows?: {
+                [key: string]: unknown;
+            }[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        ConnectionWorkspaceDto: {
+            /** @description Workspace ID. */
+            id: string;
+            /** @description Workspace name. */
+            name: string;
+        };
+        ConnectionResponseDto: {
+            /** @description Connection ID. */
+            id: string;
+            /** @description Connection name. */
+            name: string;
+            /**
+             * Format: date-time
+             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
+             */
+            createdAt?: string;
+            /**
+             * Format: date-time
+             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
+             */
+            updatedAt?: string;
+            /** @description App connection type ID (e.g. the OAuth2 or API key connection definition of the app). Included when `expansion=connectionId` is requested. */
+            connectionId?: string;
+            /** @description ID of the workflow app this connection belongs to. Included when `expansion=workflowAppId` or `expansion=workflowApp` is requested. */
+            workflowAppId?: string;
+            /** @description Full workflow app definition for this connection. Included when `expansion=workflowApp` is requested on the list endpoint. */
+            workflowApp?: {
+                [key: string]: unknown;
+            };
+            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
+            workspace?: components["schemas"]["ConnectionWorkspaceDto"];
         };
         UpsertObjectTypeBySlugDto: {
             /** @description Stable deployment-wide slug (lowercase, digits, hyphens). Used as the upsert key. Granted to the caller workspace when new. */
@@ -3573,766 +4585,6 @@ export interface components {
                 [key: string]: string;
             };
         };
-        CreateKnowledgeDto: {
-            /** @description Name of the knowledge base. */
-            name: string;
-            /** @description Description of the knowledge base. */
-            description?: string;
-            /** @description Default chunk overlap in words. Must be provided together with chunkSize and cannot exceed 50% of it. */
-            chunkOverlap?: number;
-            /** @description Default chunk size in words (50 to 2000). Must be provided together with chunkOverlap. */
-            chunkSize?: number;
-            /** @description Embedding model to use. Defaults to the platform-configured embedding model. */
-            embeddingModel?: string;
-            /** @description Embedding provider to use. Defaults to the platform-configured embedding provider. */
-            embeddingProvider?: string;
-            /** @description Embedding vector dimensions. Defaults to the platform-configured dimensions. */
-            dimensions?: number;
-        };
-        KnowledgeCountDto: {
-            /** @description Number of vector references stored in this knowledge base. */
-            vectorRefs: number;
-        };
-        KnowledgeVectorRefSummaryDto: {
-            /** @description Vector reference ID. */
-            id: string;
-            /** @description ID of the knowledge base the vector reference belongs to. */
-            FK_knowledgeId: string;
-        };
-        KnowledgeUsageDto: {
-            /** @description Total prompt tokens consumed when embedding content into this knowledge base. */
-            promptTokens: number;
-        };
-        KnowledgeWorkspaceDto: {
-            /** @description Workspace ID. */
-            id: string;
-            /** @description Workspace name. */
-            name: string;
-        };
-        KnowledgeResponseDto: {
-            /** @description Knowledge base ID. */
-            id: string;
-            /** @description Knowledge base name. */
-            name: string;
-            /** @description Knowledge base description. Included when `expansion=description` is requested. */
-            description?: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string;
-            /** @description Name of the underlying vector index collection. Included when `expansion=indexName` is requested. */
-            indexName?: string;
-            /** @description Default chunk size in words used when uploading text. Included when `expansion=chunkSize` is requested. */
-            chunkSize?: number;
-            /** @description Default chunk overlap in words used when uploading text. Included when `expansion=chunkOverlap` is requested. */
-            chunkOverlap?: number;
-            /** @description Embedding model used for this knowledge base. Included when `expansion=embeddingModel` is requested. */
-            embeddingModel?: string;
-            /** @description Embedding provider used for this knowledge base. Included when `expansion=embeddingProvider` is requested. */
-            embeddingProvider?: string;
-            /** @description Embedding vector dimensions. Included when `expansion=dimensions` is requested. */
-            dimensions?: number;
-            /** @description Aggregate counts. Included when `expansion=countVectorRefs` is requested. */
-            _count?: components["schemas"]["KnowledgeCountDto"];
-            /** @description Vector references stored in this knowledge base. Included when `expansion=vectorRefs` is requested. */
-            vectorRefs?: components["schemas"]["KnowledgeVectorRefSummaryDto"][];
-            /** @description Embedding token usage. Included when `expansion=usage` is requested. */
-            usage?: components["schemas"]["KnowledgeUsageDto"];
-            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
-            workspace?: components["schemas"]["KnowledgeWorkspaceDto"];
-        };
-        UpdateKnowledgeDto: {
-            /** @description Name of the knowledge base. */
-            name?: string;
-            /** @description Description of the knowledge base. */
-            description?: string;
-            /** @description Default chunk overlap in words. Must be provided together with chunkSize and cannot exceed 50% of it. */
-            chunkOverlap?: number;
-            /** @description Default chunk size in words (50 to 2000). Must be provided together with chunkOverlap. */
-            chunkSize?: number;
-            /** @description Embedding model to use. Defaults to the platform-configured embedding model. */
-            embeddingModel?: string;
-            /** @description Embedding provider to use. Defaults to the platform-configured embedding provider. */
-            embeddingProvider?: string;
-            /** @description Embedding vector dimensions. Defaults to the platform-configured dimensions. */
-            dimensions?: number;
-        };
-        SaveUploadedTextToKnowledgeDto: {
-            /** @description Name of the document. Multi-part uploads are suffixed with the part number. */
-            name: string;
-            /** @description Raw text content to embed into the knowledge base. */
-            text: string;
-            /** @description Chunk overlap in words. Roughly 10% of chunkSize is recommended. */
-            chunkOverlap: number;
-            /** @description Chunk size in words used to split the text before embedding. */
-            chunkSize: number;
-        };
-        KnowledgeDocumentResponseDto: {
-            /** @description Document ID. For `group` documents this is the vector reference group ID; for `standalone` documents it is the vector reference ID. */
-            id: string;
-            /** @description Document name. */
-            name: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp.
-             */
-            createdAt: string;
-            /** @description Number of parts (chunks) the document was split into. */
-            partCount: number;
-            /**
-             * @description Whether the document is a multi-part group or a standalone single-part upload.
-             * @enum {string}
-             */
-            type: "group" | "standalone";
-        };
-        KnowledgeDocumentGroupVectorRefDto: {
-            /** @description Vector reference ID. */
-            id: string;
-            /** @description Vector reference name, including the part suffix for multi-part uploads. */
-            name: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp.
-             */
-            createdAt: string;
-            /** @description Part number within the group, or null for single-part uploads. */
-            part: number | null;
-            /** @description Storage path of the raw text for this part. */
-            s3Link: string | null;
-        };
-        KnowledgeDocumentGroupResponseDto: {
-            /** @description Document group ID. */
-            id: string;
-            /** @description Document group name, or null for legacy groups without a stored name. */
-            name: string | null;
-            /**
-             * Format: date-time
-             * @description Creation timestamp.
-             */
-            createdAt: string;
-            /** @description ID of the knowledge base the group belongs to, or null for legacy groups. */
-            FK_knowledgeId: string | null;
-            /** @description Vector references (parts) in the group, ordered by part number. */
-            vectorRefs: components["schemas"]["KnowledgeDocumentGroupVectorRefDto"][];
-        };
-        ManuallyRunWorkflowInputDataDto: {
-            /**
-             * @description Values for the custom input fields configured on the workflow "Manually Run" trigger, keyed by field ID. Pass an empty object when the trigger defines no custom input fields.
-             * @example {
-             *       "customerEmail": "jane@example.com",
-             *       "priority": "high"
-             *     }
-             */
-            inputData: {
-                [key: string]: unknown;
-            };
-        };
-        ExecuteWorkflowResponseDto: {
-            /** @description ID of the newly created execution. Poll GET /executions/{executionId} to track progress. */
-            id: string;
-        };
-        ExecutionWorkspaceSummaryDto: {
-            /** @description Workspace ID */
-            id: string;
-            /** @description Workspace name */
-            name: string;
-        };
-        ExecutionWorkflowSummaryDto: {
-            /** @description Workflow ID */
-            id: string;
-            /** @description Workflow name */
-            name: string;
-            /** @description The workspace the workflow belongs to. Included when `expansion=workspace` is requested alongside `workflow`. */
-            workspace?: components["schemas"]["ExecutionWorkspaceSummaryDto"];
-        };
-        ExecutionPathStepDto: {
-            /** @description ID of the workflow node this step represents */
-            nodeId: string;
-            /** @description Human-friendly node name */
-            label: string;
-            /** @description ID of the app the node belongs to */
-            appId: string;
-            /** @description Action ID, present when the step is an action node */
-            actionId?: string;
-            /** @description Trigger ID, present when the step is the trigger node */
-            triggerId?: string;
-            /**
-             * @description Step status. NEEDS_INPUT indicates the step is paused waiting for user input.
-             * @enum {string}
-             */
-            status: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "RETRYING" | "WAITING";
-            /** @description Status detail message for the step */
-            statusMessage?: string;
-            /** @description Timestamp when the step started */
-            startTime?: string;
-            /** @description Timestamp when the step finished */
-            endTime?: string;
-            /** @description nodeId this step is an iteration of (set on loop child entries) */
-            iterationOf?: string;
-            /** @description Index of the loop iteration this step belongs to */
-            iterationIndex?: number;
-            /** @description On the collapsed loop parent entry: how many times the loop ran (or is planned to run) */
-            iterationCount?: number;
-            /**
-             * @description Approval status when this step is a Request Approval node awaiting or past a decision
-             * @enum {string}
-             */
-            approvalStatus?: "pending" | "partially_approved" | "approved" | "rejected" | "expired";
-            /** @description Number of approve decisions received so far */
-            approvalsReceived?: number;
-            /** @description How many approvals are required before the workflow continues */
-            approvalsRequired?: number;
-        };
-        PendingInputFieldDto: {
-            /** @description Field ID used as the key when submitting input */
-            id: string;
-            /** @description Human-readable field label */
-            label: string;
-            /** @description Field input type from the workflow builder (e.g. text, number, select) */
-            inputType: string;
-            /** @description Whether the field must be provided to resume */
-            required: boolean;
-            /** @description Optional helper text for the field */
-            description?: string;
-            /** @description Selectable options when the field is a select-like input */
-            options?: {
-                label?: string;
-                value?: string;
-            }[];
-        };
-        PendingInputDto: {
-            /** @description ID of the waiting workflow node */
-            nodeId: string;
-            /** @description Human-friendly node name */
-            label: string;
-            /** @description Action ID of the waiting node, when it is an action step */
-            actionId?: string;
-            /** @description Optional instructions configured on the waiting node */
-            instructions?: string;
-            /** @description Fields the custom UI should collect. Submit values keyed by field `id` to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. */
-            fields: components["schemas"]["PendingInputFieldDto"][];
-        };
-        ExecutionResponseDto: {
-            /** @description Execution ID */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Timestamp when the execution started. Always returned by GET /executions/{executionId}; included in list responses when `expansion=startedAt` is requested.
-             */
-            startedAt?: string;
-            /**
-             * Format: date-time
-             * @description Timestamp when the execution stopped. Included when `expansion=stoppedAt` is requested.
-             */
-            stoppedAt?: string | null;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string | null;
-            /** @description Sequential execution number within the workflow. Included when `expansion=executionNumber` is requested. */
-            executionNumber?: number;
-            /** @description Raw execution node state (JSON). Included when `expansion=nodes` is requested. Most integrations should prefer the `executionPath` expansion instead. */
-            nodes?: {
-                [key: string]: unknown;
-            }[];
-            /** @description Raw execution edge state (JSON). Included when `expansion=edges` is requested. */
-            edges?: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * @description Overall execution status. Included when `expansion=status` is requested.
-             * @enum {string}
-             */
-            status?: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "CANCELLED" | "WAITING";
-            /** @description Human-readable status detail. Included when `expansion=statusMessage` is requested. */
-            statusMessage?: string | null;
-            /** @description Final output of the execution (JSON). Included when `expansion=output` is requested. */
-            output?: {
-                [key: string]: unknown;
-            } | null;
-            /**
-             * Format: date-time
-             * @description Timestamp when a waiting execution is scheduled to continue. Included when `expansion=continueExecutionAt` is requested.
-             */
-            continueExecutionAt?: string | null;
-            /**
-             * @description Editor orientation of the workflow canvas at execution time. Included when `expansion=orientation` is requested.
-             * @enum {string}
-             */
-            workflowOrientation?: "HORIZONTAL" | "VERTICAL";
-            /** @description Variables captured during the execution (JSON). Included when `expansion=executionVariables` is requested. */
-            executionVariables?: {
-                [key: string]: unknown;
-            } | null;
-            /** @description The workflow the execution belongs to. Included when `expansion=workflow` is requested. */
-            workflow?: components["schemas"]["ExecutionWorkflowSummaryDto"];
-            /** @description Business-readable, ordered representation of the executed (or queued) steps, derived from the raw node and edge state: step labels, per-step status (including NEEDS_INPUT for steps paused awaiting user input), start and end timings, and loop iteration metadata. Custom UIs render execution progress from this field. Included when `expansion=executionPath` is requested. Only returned by GET /executions/{executionId}. */
-            executionPath?: components["schemas"]["ExecutionPathStepDto"][];
-            /** @description Field schemas for steps currently paused in NEEDS_INPUT. Each entry includes the waiting nodeId, label, optional instructions, and the fields to collect. Submit values keyed by field id to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. Included when `expansion=pendingInput` is requested. Only returned by GET /executions/{executionId}. Null when no step is waiting for input. */
-            pendingInput?: components["schemas"]["PendingInputDto"][] | null;
-            /**
-             * @description How the execution was started. `WORKFLOW` for graph runs; `SDK` for ad-hoc single-action runs from the Public API / client SDK. Included when `expansion=source` is requested.
-             * @enum {string}
-             */
-            source?: "WORKFLOW" | "SDK";
-            /** @description Optional display name (set for ad-hoc SDK runs). Included when `expansion=name` is requested. */
-            name?: string | null;
-        };
-        RunActionDto: {
-            /** @description Workflow app id (catalogue slug), e.g. `http`, `gmail`. */
-            appId: string;
-            /** @description Action id within the app, e.g. `http_action_send-request`. Discover via GET /workflow-apps (`actions[].id` / `inputConfig`). */
-            actionId: string;
-            /** @description Connection instance UUID (`Connection.id`). Required when the action needs a connection and the workspace has more than one connection for the app with no single workspace default. When omitted: sole usable connection for the app is used; else the workspace default (`isDefault`); else 400 with candidates. Never silently picks among multiple non-default connections. */
-            connectionId?: string;
-            /** @description Action input fields (mirrors the action `inputConfig` keys). Combined with `connectionId` into the action configValue. */
-            input?: {
-                [key: string]: unknown;
-            };
-            /** @description Optional display name for the ad-hoc Execution. */
-            name?: string;
-        };
-        RunActionResponseDto: {
-            /** @description ID of the ad-hoc Execution. Use GET /executions/{executionId} (with expansion=executionPath) to re-read progress. */
-            id: string;
-            /**
-             * @description Final execution status after the single action step.
-             * @enum {string}
-             */
-            status: "RUNNING" | "SUCCESS" | "FAILED" | "NEEDS_INPUT" | "SCHEDULED" | "CANCELLED" | "WAITING";
-            /** @description Human-readable status detail. */
-            statusMessage?: string | null;
-            /** @description Action output on success (same shape as a workflow step output). Null on failure or when the run paused. */
-            output?: {
-                [key: string]: unknown;
-            } | null;
-            /** @description Single-step executionPath for the ad-hoc run (label, status, timings). */
-            executionPath?: components["schemas"]["ExecutionPathStepDto"][];
-        };
-        RunStepDto: {
-            /** @description Name later steps use in ={{step:<key>,path}}. Ad-hoc runs have no trigger. */
-            key?: string;
-            /** @description Workflow app id (catalogue slug), e.g. `http`, `gmail`. */
-            appId: string;
-            /** @description Action id within the app, e.g. `http_action_send-request`. Discover via GET /workflow-apps. */
-            actionId: string;
-            /** @description Connection instance UUID. When omitted, the platform resolves: sole usable connection for the app, else the workspace default (`isDefault`), else 400 with candidates. */
-            connectionId?: string;
-            /** @description Action input fields (mirrors the action `inputConfig` keys). */
-            input?: {
-                [key: string]: unknown;
-            };
-            /** @description Optional display name for this step. */
-            name?: string;
-        };
-        StartRunDto: {
-            /** @description Linear catalogue-action steps. Executed as one multi-step Execution with `source: SDK` (not a soft batch / correlation id). */
-            steps: components["schemas"]["RunStepDto"][];
-            /** @description Optional display name for the ad-hoc Execution. */
-            name?: string;
-        };
-        CreateVariableDto: {
-            /** @description Name of the variable. */
-            name: string;
-            /** @description Description of the variable. */
-            description?: string;
-            /**
-             * @description Scope of the variable (system or workspace).
-             * @enum {string}
-             */
-            type: "system" | "workspace";
-            /**
-             * @description Data type of the variable value.
-             * @enum {string}
-             */
-            dataType: "string" | "number" | "boolean" | "date" | "json";
-            /** @description Variable value, submitted as a string. Values with dataType `number` are converted to numbers on save. */
-            value: string;
-        };
-        VariableWorkspaceDto: {
-            /** @description Workspace ID. */
-            id: string;
-            /** @description Workspace name. */
-            name: string;
-        };
-        VariableResponseDto: {
-            /** @description Variable ID. */
-            id: string;
-            /** @description Variable name. */
-            name: string;
-            /**
-             * @description Data type of the variable value.
-             * @enum {string}
-             */
-            dataType: "string" | "number" | "boolean" | "date" | "json";
-            /**
-             * @description Scope of the variable (system or workspace).
-             * @enum {string}
-             */
-            type: "system" | "workspace";
-            /** @description Variable value. Included when `expansion=value` is requested. */
-            value?: Record<string, never>;
-            /** @description Variable description. Included when `expansion=description` is requested. */
-            description?: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string;
-            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
-            workspace?: components["schemas"]["VariableWorkspaceDto"];
-        };
-        UpdateVariableDto: {
-            /** @description Name of the variable. */
-            name?: string;
-            /** @description Description of the variable. */
-            description?: string;
-            /**
-             * @description Scope of the variable (system or workspace).
-             * @enum {string}
-             */
-            type?: "system" | "workspace";
-            /**
-             * @description Data type of the variable value.
-             * @enum {string}
-             */
-            dataType?: "string" | "number" | "boolean" | "date" | "json";
-            /** @description Variable value, submitted as a string. Values with dataType `number` are converted to numbers on save. */
-            value?: string;
-        };
-        UpsertTableBySlugDto: {
-            /** @description Display name of the table. */
-            name?: string;
-            /** @description What the table contains. Agents use this to choose a table. */
-            description?: string;
-            /** @description Column names: [{ key }]. */
-            columns?: {
-                [key: string]: unknown;
-            }[];
-            /** @description Rows as objects keyed by column name. */
-            rows?: {
-                [key: string]: unknown;
-            }[];
-            /** @description Stable workspace-unique key. Used as the upsert key. */
-            slug: string;
-            /** @description Marks the table as code-managed. Defaults to true on upsert. */
-            managedByCode?: boolean;
-        };
-        TableColumnDto: {
-            /** @description Column key used in rows. */
-            key: string;
-            /** @description Display label. */
-            label: string;
-        };
-        TableResponseDto: {
-            /** @description Table ID. */
-            id: string;
-            /** @description Display name. */
-            name: string;
-            /** @description Stable key, unique within the workspace. */
-            slug: string;
-            /** @description What the table contains. */
-            description?: string | null;
-            /** @description Whether the table is managed by code (CLI / API upsert). */
-            managedByCode: boolean;
-            /** @description Columns. Returned by get and upsert, not by list. */
-            columns?: components["schemas"]["TableColumnDto"][];
-            /** @description Rows keyed by column key. Returned by get and upsert, not by list. */
-            rows?: {
-                [key: string]: unknown;
-            }[];
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
-        };
-        ConnectionWorkspaceDto: {
-            /** @description Workspace ID. */
-            id: string;
-            /** @description Workspace name. */
-            name: string;
-        };
-        ConnectionResponseDto: {
-            /** @description Connection ID. */
-            id: string;
-            /** @description Connection name. */
-            name: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string;
-            /** @description App connection type ID (e.g. the OAuth2 or API key connection definition of the app). Included when `expansion=connectionId` is requested. */
-            connectionId?: string;
-            /** @description ID of the workflow app this connection belongs to. Included when `expansion=workflowAppId` or `expansion=workflowApp` is requested. */
-            workflowAppId?: string;
-            /** @description Full workflow app definition for this connection. Included when `expansion=workflowApp` is requested on the list endpoint. */
-            workflowApp?: {
-                [key: string]: unknown;
-            };
-            /** @description Owning workspace. Included when `expansion=workspace` is requested. */
-            workspace?: components["schemas"]["ConnectionWorkspaceDto"];
-        };
-        TaskListItemResponseDto: {
-            /**
-             * @description Task ID (UUID)
-             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
-             */
-            id: string;
-            /**
-             * @description Task name
-             * @example Summarise the Q3 sales figures
-             */
-            name: string;
-            /** @description True when a UI stream is currently in progress for this task */
-            isStreaming: boolean;
-            /** @description Task description. Included when `expansion=description` is requested. */
-            description?: string | null;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string;
-            /** @description Conversation messages ordered oldest first. Included when `expansion=messages` is requested. */
-            messages?: {
-                id?: string;
-                /** @description Message content in AI SDK UIMessage part format */
-                content?: {
-                    [key: string]: unknown;
-                } | {
-                    [key: string]: unknown;
-                }[] | string;
-                /** @enum {string} */
-                role?: "system" | "user" | "assistant" | "function" | "data" | "tool";
-                /** Format: date-time */
-                createdAt?: string;
-                data?: {
-                    [key: string]: unknown;
-                } | null;
-            }[];
-            /** @description Agent the task belongs to. Included when `expansion=agent` is requested. */
-            agent?: {
-                id?: string;
-                name?: string;
-            };
-        };
-        TaskLatestRunDto: {
-            /**
-             * @description Run ID (also the resumable stream ID)
-             * @example 9b2f4c6d-1e3a-4b5c-8d7e-0f1a2b3c4d5e
-             */
-            id: string;
-            /**
-             * @description Run status
-             * @enum {string}
-             */
-            status: "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED";
-            /** @description Error message when the run failed */
-            errorMessage: string | null;
-            /**
-             * Format: date-time
-             * @description When the run finished
-             */
-            finishedAt: string | null;
-        };
-        TaskResponseDto: {
-            /**
-             * @description Task ID (UUID)
-             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
-             */
-            id: string;
-            /**
-             * @description Task name
-             * @example Summarise the Q3 sales figures
-             */
-            name: string;
-            /** @description True when a UI stream is currently in progress for this task */
-            isStreaming: boolean;
-            /**
-             * Format: date-time
-             * @description Timestamp of the last activity on the task
-             */
-            lastActivityAt: string | null;
-            /** @description Present when a resumable UI stream may still be running. Pass to `GET /agents/:agentId/tasks/:taskId/stream-message` to resume. */
-            activeStreamId?: string;
-            /** @description Durable outcome of the most recent agent-turn run. Omitted when the task has never run. */
-            latestRun?: components["schemas"]["TaskLatestRunDto"];
-            /** @description Runtime todo/plan for this task when the agent has planning enabled (CTO-258). Always returned from the single-task endpoints. */
-            runtimePlan?: {
-                id?: string;
-                content?: string;
-                /** @enum {string} */
-                status?: "pending" | "in_progress" | "completed" | "cancelled";
-                /** Format: date-time */
-                updatedAt?: string;
-            }[] | null;
-            /**
-             * Format: date-time
-             * @description When the current runtime plan was approved (HITL). Null until approved or after the plan is rewritten.
-             */
-            planApprovedAt?: string | null;
-            /** @description Task description. Included when `expansion=description` is requested. */
-            description?: string | null;
-            /**
-             * Format: date-time
-             * @description Creation timestamp. Included when `expansion=createdAt` is requested.
-             */
-            createdAt?: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp. Included when `expansion=updatedAt` is requested.
-             */
-            updatedAt?: string;
-            /** @description Client-supplied deduplication identifier. Included when `expansion=customIdentifier` is requested. */
-            customIdentifier?: string | null;
-            /** @description Conversation messages ordered oldest first. Included when `expansion=messages` is requested. */
-            messages?: {
-                id?: string;
-                /** @description Message content in AI SDK UIMessage part format */
-                content?: {
-                    [key: string]: unknown;
-                } | {
-                    [key: string]: unknown;
-                }[] | string;
-                /** @enum {string} */
-                role?: "system" | "user" | "assistant" | "function" | "data" | "tool";
-                /** Format: date-time */
-                createdAt?: string;
-                data?: {
-                    [key: string]: unknown;
-                } | null;
-            }[];
-            /** @description Agent the task belongs to. Included when `expansion=agent` is requested. */
-            agent?: {
-                id?: string;
-                name?: string;
-            };
-        };
-        UpdateTaskDto: {
-            /**
-             * @description New task name
-             * @example Summarise the Q3 sales figures
-             */
-            name?: string;
-            /**
-             * @description New task description
-             * @example Conversation covering the Q3 regional sales report
-             */
-            description?: string;
-            /** @description Approve (true) or clear (false) the current runtime plan for plan-before-execute gating. */
-            approvePlan?: boolean;
-        };
-        DeletedTaskResponseDto: {
-            /**
-             * @description Task ID (UUID)
-             * @example 2c8e0f1a-3b4d-4e5f-8a9b-0c1d2e3f4a5b
-             */
-            id: string;
-            /**
-             * Format: date-time
-             * @description Creation timestamp
-             */
-            createdAt: string;
-            /**
-             * Format: date-time
-             * @description Last update timestamp
-             */
-            updatedAt: string;
-            /**
-             * @description Task name
-             * @example Summarise the Q3 sales figures
-             */
-            name: string;
-            /** @description Task description */
-            description: string | null;
-            /** @description ID of the agent the task belonged to */
-            FK_agentId: string;
-            /** @description Client-supplied deduplication identifier */
-            customIdentifier: string | null;
-            /** @description Resumable stream ID that was active when the task was deleted, if any */
-            activeStreamId: string | null;
-            /**
-             * Format: date-time
-             * @description Timestamp of the last activity on the task
-             */
-            lastActivityAt: string | null;
-            /** @description Workspace user who owned the conversation. Null for legacy or builder-created tasks without owner attribution. */
-            FK_ownerWorkspaceUserId: string | null;
-        };
-        CreateTaskDto: {
-            /**
-             * @description Task name shown in the task list
-             * @example Summarise the Q3 sales figures
-             */
-            name: string;
-            /**
-             * @description Optional task description
-             * @example Conversation covering the Q3 regional sales report
-             */
-            description?: string;
-            /**
-             * @description Client-supplied identifier used to deduplicate tasks for an agent. When a task with this identifier already exists, that task is returned instead of creating a new one.
-             * @example crm-ticket-1042
-             */
-            customIdentifier?: string;
-        };
-        MessageTaskDto: {
-            /** @description Conversation messages in AI SDK UI format */
-            messages: {
-                [key: string]: unknown;
-            }[];
-            /**
-             * @description Loop to run. Omit or send `preview` for an app, public chat, or workflow turn (10 model rounds). `builder` is the agent-editor interview and stops after 4 rounds.
-             * @example preview
-             * @enum {string}
-             */
-            chatMode?: "builder" | "preview";
-            /**
-             * @description Optional attachment data for the message
-             * @example {
-             *       "imageUrl": "https://example.com/image.png"
-             *     }
-             */
-            data?: Record<string, never>;
-            /**
-             * @description Answer to an "ask before sending" personal-data prompt. Applies to this message only.
-             * @enum {string}
-             */
-            piiResolution?: "anonymize" | "fallback";
-        };
-        StreamMessageStopDto: {
-            /** @description Partial assistant message to persist when stopping a stream */
-            assistantMessage?: {
-                [key: string]: unknown;
-            };
-        };
     };
     responses: never;
     parameters: never;
@@ -4342,26 +4594,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    AiConnectionsController_list: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description AI connections and the models each one accepts. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PublicAiConnectionResponseDto"][];
-                };
-            };
-        };
-    };
     DiscoveryController_getEnabledWorkspaceFeatures: {
         parameters: {
             query?: never;
@@ -5274,6 +5506,26 @@ export interface operations {
             };
         };
     };
+    AiConnectionsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description AI connections and the models each one accepts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAiConnectionResponseDto"][];
+                };
+            };
+        };
+    };
     AgentsController_findAllForWorkspace: {
         parameters: {
             query?: {
@@ -5281,7 +5533,7 @@ export interface operations {
                 includeType?: string;
                 /** @description Filters in `key:value` format, comma-separated. */
                 filterBy?: string;
-                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, profileImageUrl, instructions, temperature, maxOutputTokens, topP, frequencyPenalty, presencePenalty, maxRetries, seed, maxToolRoundtrips, messageLookbackLimit, tools, toolIds, knowledge, objects, objectTypes, connections, variables, workflows, subAgents, webAccess, phoneAccess, aiConnection, selectedModelId, taskNamingInstructions, enabledBuiltInTools, enabledPlatformTools, mcpServers, a2aAgents, dynamicActionDiscoveryEnabled, dynamicMcpDiscoveryEnabled, dynamicSelfInstructionsEnabled, memoryEnabled, memoryScope, memoryRetentionDays, enablePlanning, enableToolResultOffload, toolResultOffloadThresholdBytes, longHorizonMode, longHorizonMaxSteps, longHorizonMaxTokensPerRun, enabledToolPolicies, forcedTools, requirePlanApproval, suggestedPrompts, builderSetupCompletedAt, builderCanvasPositions, slug, codeSource, codeSyncStatus */
+                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, profileImageUrl, instructions, temperature, maxOutputTokens, topP, frequencyPenalty, presencePenalty, maxRetries, seed, maxToolRoundtrips, messageLookbackLimit, tools, toolIds, knowledge, objects, objectTypes, connections, variables, workflows, subAgents, webAccess, phoneAccess, aiConnection, selectedModelId, taskNamingInstructions, enabledBuiltInTools, enabledPlatformTools, mcpServers, a2aAgents, dynamicActionDiscoveryEnabled, dynamicMcpDiscoveryEnabled, dynamicSelfInstructionsEnabled, memoryEnabled, memoryScope, memoryRetentionDays, enablePlanning, enableToolResultOffload, toolResultOffloadThresholdBytes, knowledgeGrounding, longHorizonMode, longHorizonMaxSteps, longHorizonMaxTokensPerRun, enabledToolPolicies, forcedTools, requirePlanApproval, toolApprovalPolicy, suggestedPrompts, builderSetupCompletedAt, builderCanvasPositions, slug, codeSource, codeSyncStatus */
                 expansion?: string;
             };
             header?: never;
@@ -5364,7 +5616,7 @@ export interface operations {
     AgentsController_findOne: {
         parameters: {
             query?: {
-                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, profileImageUrl, instructions, temperature, maxOutputTokens, topP, frequencyPenalty, presencePenalty, maxRetries, seed, maxToolRoundtrips, messageLookbackLimit, tools, toolIds, knowledge, objects, objectTypes, connections, variables, workflows, subAgents, webAccess, phoneAccess, aiConnection, selectedModelId, taskNamingInstructions, enabledBuiltInTools, enabledPlatformTools, mcpServers, a2aAgents, dynamicActionDiscoveryEnabled, dynamicMcpDiscoveryEnabled, dynamicSelfInstructionsEnabled, memoryEnabled, memoryScope, memoryRetentionDays, enablePlanning, enableToolResultOffload, toolResultOffloadThresholdBytes, longHorizonMode, longHorizonMaxSteps, longHorizonMaxTokensPerRun, enabledToolPolicies, forcedTools, requirePlanApproval, suggestedPrompts, builderSetupCompletedAt, builderCanvasPositions, slug, codeSource, codeSyncStatus */
+                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, profileImageUrl, instructions, temperature, maxOutputTokens, topP, frequencyPenalty, presencePenalty, maxRetries, seed, maxToolRoundtrips, messageLookbackLimit, tools, toolIds, knowledge, objects, objectTypes, connections, variables, workflows, subAgents, webAccess, phoneAccess, aiConnection, selectedModelId, taskNamingInstructions, enabledBuiltInTools, enabledPlatformTools, mcpServers, a2aAgents, dynamicActionDiscoveryEnabled, dynamicMcpDiscoveryEnabled, dynamicSelfInstructionsEnabled, memoryEnabled, memoryScope, memoryRetentionDays, enablePlanning, enableToolResultOffload, toolResultOffloadThresholdBytes, knowledgeGrounding, longHorizonMode, longHorizonMaxSteps, longHorizonMaxTokensPerRun, enabledToolPolicies, forcedTools, requirePlanApproval, toolApprovalPolicy, suggestedPrompts, builderSetupCompletedAt, builderCanvasPositions, slug, codeSource, codeSyncStatus */
                 expansion?: string;
             };
             header?: never;
@@ -5386,490 +5638,250 @@ export interface operations {
             };
         };
     };
-    WorkflowAppsController_findAll: {
+    TasksController_findAllForWorkspace: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated include flags, e.g. `includeType=all`. Available: all */
+                includeType?: string;
+                /** @description Filters in `key:value` format, comma-separated, e.g. `filterBy=agentId:<uuid>`. Available: agentId */
+                filterBy?: string;
+                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                expansion?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description All workflow app definitions. */
+            /** @description Tasks visible to the caller */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WorkflowAppResponseDto"][];
+                    "application/json": components["schemas"]["TaskListItemResponseDto"][];
                 };
             };
         };
     };
-    WorkflowAppsController_connectApp: {
+    TasksController_findOne: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated fields to expand, e.g. `expansion=messages,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                expansion?: string;
+            };
+            header?: never;
+            path: {
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The requested task */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponseDto"];
+                };
+            };
+        };
+    };
+    TasksController_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                appId: string;
-                connectionId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The deleted task record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeletedTaskResponseDto"];
+                };
+            };
+        };
+    };
+    TasksController_update: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated fields to expand, e.g. `expansion=description,updatedAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                expansion?: string;
+            };
+            header?: never;
+            path: {
+                taskId: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
+                "application/json": components["schemas"]["UpdateTaskDto"];
             };
         };
         responses: {
-            /** @description Result of the connection attempt, written by the app connection handler. */
+            /** @description The updated task */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
+                    "application/json": components["schemas"]["TaskResponseDto"];
+                };
+            };
+        };
+    };
+    AgentTasksController_create: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                expansion?: string;
+            };
+            header?: never;
+            path: {
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateTaskDto"];
+            };
+        };
+        responses: {
+            /** @description The created (or deduplicated existing) task */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaskResponseDto"];
+                };
+            };
+        };
+    };
+    AgentTasksController_messageTaskOrCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTaskDto"];
+            };
+        };
+        responses: {
+            /** @description The completed agent turn: either a plain text response or the assistant messages in AI SDK UIMessage format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string | {
                         [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    AgentTasksController_resumeStreamMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSE stream of the in-flight agent turn, replayed via the resumable stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            /** @description No active stream to resume */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    AgentTasksController_streamMessageTaskOrCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                taskId: string;
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MessageTaskDto"];
+            };
+        };
+        responses: {
+            /** @description SSE stream of the agent turn in AI SDK UIMessage chunk format */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+        };
+    };
+    AgentTasksController_stopStreamMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                agentId: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StreamMessageStopDto"];
+            };
+        };
+        responses: {
+            /** @description Cancellation was requested (or no stream was active) */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @example true */
+                        ok?: boolean;
                     };
-                };
-            };
-        };
-    };
-    ObjectTypesController_findAll: {
-        parameters: {
-            query?: {
-                /** @description Set to true to include disabled entity types the workspace is granted. */
-                includeDisabled?: boolean;
-                /** @description Set to true to include enabled types that are not granted to the active workspace. */
-                includeCatalog?: boolean;
-                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
-                expansion?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Entity types in the workspace. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectTypeResponseDto"][];
-                };
-            };
-        };
-    };
-    ObjectTypesController_upsertBySlug: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
-                expansion?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpsertObjectTypeBySlugDto"];
-            };
-        };
-        responses: {
-            /** @description The created or updated entity type. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectTypesController_findBySlug: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
-                expansion?: string;
-            };
-            header?: never;
-            path: {
-                slug: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requested entity type. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectTypesController_findOne: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
-                expansion?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requested entity type. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_findAll: {
-        parameters: {
-            query?: {
-                /** @description Filter by entity type ID. */
-                objectTypeId?: string;
-                /** @description Platform admin only. Limit records to this workspace. Omit to list every workspace. */
-                workspaceId?: string;
-                /** @description Filter by entity type slug. */
-                objectTypeSlug?: string;
-                /** @description Filter by a single state ID. */
-                state?: string;
-                /** @description Filter by multiple state IDs, supplied as a comma-separated list. */
-                states?: string;
-                /** @description Case-insensitive search on the entity name. */
-                search?: string;
-                /** @description Field to sort by (for example name, createdAt, updatedAt). Defaults to updatedAt. */
-                sortBy?: string;
-                /** @description Sort direction. Defaults to asc when sortBy is supplied. */
-                sortOrder?: "asc" | "desc";
-                /** @description Page number (1-based). Defaults to 1. */
-                page?: number;
-                /** @description Items per page. Defaults to 25, capped at 100. */
-                pageSize?: number;
-                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
-                expansion?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Paginated list of entities. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedObjectsResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_create: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
-                expansion?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["CreateObjectDto"];
-            };
-        };
-        responses: {
-            /** @description The newly created entity. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_findOne: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
-                expansion?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The requested entity. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_delete: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description True when the entity was soft deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": boolean;
-                };
-            };
-        };
-    };
-    ObjectsController_update: {
-        parameters: {
-            query?: {
-                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
-                expansion?: string;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateObjectDto"];
-            };
-        };
-        responses: {
-            /** @description The updated entity. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_changeState: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ChangeObjectStateDto"];
-            };
-        };
-        responses: {
-            /** @description The entity after the state change. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChangeObjectStateResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_getStateHistory: {
-        parameters: {
-            query?: {
-                /** @description Maximum number of history entries to return. Defaults to 50. */
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description State changes for the entity, newest first. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectStateHistoryEntryResponseDto"][];
-                };
-            };
-        };
-    };
-    ObjectsController_getValidTransitions: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Current state, valid transitions and all defined states. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ObjectStateTransitionsResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_importEntities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description ID of the entity type to import into. */
-                    entityTypeId: string;
-                    /** @description Maps source columns from the parsed data to fields on the entity type. */
-                    columnMappings: {
-                        /** @description Column name as it appears in the source rows. */
-                        sourceColumn: string;
-                        /** @description Field ID on the entity type. Use "name" or "entityName" to map the entity name. */
-                        targetFieldId: string;
-                        /**
-                         * @description Optional transformation applied to the value before saving.
-                         * @enum {string}
-                         */
-                        transform?: "none" | "date" | "number" | "boolean";
-                    }[];
-                    /** @description Parsed rows, each keyed by source column name. */
-                    rows: {
-                        [key: string]: string;
-                    }[];
-                    /** @description When true, rows matching an existing entity via matchField update that entity instead of creating a new one. Defaults to false. */
-                    updateExisting?: boolean;
-                    /** @description Attribute field used to match existing entities when updateExisting is true. */
-                    matchField?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Summary of the import, including per-row errors. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportEntitiesResponseDto"];
-                };
-            };
-        };
-    };
-    ObjectsController_exportEntities: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @description ID of the entity type to export. */
-                    entityTypeId: string;
-                    /** @description Attribute field IDs to include as columns. The id, name and state columns are always included. */
-                    fieldIds: string[];
-                    /** @description Optional attribute filters applied to the export. */
-                    filters?: {
-                        /** @description Attribute field ID to filter on. */
-                        fieldId: string;
-                        /** @description Filter operator. Supported: equals, contains, isEmpty, isNotEmpty. */
-                        operator: string;
-                        /** @description Value to compare against. */
-                        value: unknown;
-                    }[];
-                    /**
-                     * @description Intended file format. Defaults to csv. Does not change the JSON response shape.
-                     * @enum {string}
-                     */
-                    format?: "csv" | "xlsx";
-                };
-            };
-        };
-        responses: {
-            /** @description Flat export rows. Each row contains id, name, state, createdAt, updatedAt, and the requested attribute fields. */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    ObjectsController_getImportTemplate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                entityTypeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Import template columns and sample row. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ImportTemplateResponseDto"];
                 };
             };
         };
@@ -5920,6 +5932,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["KnowledgeResponseDto"];
+                };
+            };
+        };
+    };
+    KnowledgeController_capabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search capabilities for the current platform. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeCapabilitiesDto"];
                 };
             };
         };
@@ -6026,6 +6058,56 @@ export interface operations {
             };
         };
     };
+    KnowledgeController_uploadFileToKnowledge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledgeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                    /** @description Document name; defaults to the file name. */
+                    name?: string;
+                    /** @description CTO-417: document ID shared by all versions, e.g. "AW-012". The previous version with this ID stops being searched once this one is in force. */
+                    documentKey?: string;
+                    /** @description CTO-417: version label shown in citations, e.g. "3". */
+                    version?: string;
+                    /**
+                     * Format: date
+                     * @description CTO-417: first day the document is in force (YYYY-MM-DD). Defaults to now.
+                     */
+                    effectiveFrom?: string;
+                    /**
+                     * Format: date
+                     * @description CTO-417: first day the document is no longer in force (YYYY-MM-DD).
+                     */
+                    effectiveTo?: string;
+                    /** @description CTO-417: person or unit responsible for the document. */
+                    owner?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The new document id and how many chunks were indexed. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        documentId?: string;
+                        chunkCount?: number;
+                    };
+                };
+            };
+        };
+    };
     KnowledgeController_getDocuments: {
         parameters: {
             query?: never;
@@ -6053,6 +6135,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                knowledgeId: string;
                 groupId: string;
             };
             cookie?: never;
@@ -6089,6 +6172,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": boolean;
+                };
+            };
+        };
+    };
+    KnowledgeController_updateDocumentMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                knowledgeId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateKnowledgeDocumentMetadataDto"];
+            };
+        };
+        responses: {
+            /** @description The document version data after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["KnowledgeDocumentResponseDto"];
+                };
+            };
+        };
+    };
+    KnowledgeController_downloadOriginal: {
+        parameters: {
+            query?: {
+                /** @description `original` (default) or `preview`: the PDF copy of a .docx or .pptx, made at upload. */
+                variant?: "original" | "preview";
+            };
+            header?: {
+                /** @description Optional single byte range, e.g. `bytes=0-65535`. Answered with 206 Partial Content, or 416 when outside the file. */
+                range?: string;
+            };
+            path: {
+                knowledgeId: string;
+                groupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original file. Content-Type follows the file extension (application/pdf for PDFs). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+        };
+    };
+    WorkflowAppsController_findAll: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description All workflow app definitions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowAppResponseDto"][];
+                };
+            };
+        };
+    };
+    WorkflowAppsController_connectApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                appId: string;
+                connectionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Result of the connection attempt, written by the app connection handler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -6626,14 +6816,14 @@ export interface operations {
             };
         };
     };
-    TasksController_findAllForWorkspace: {
+    ObjectTypesController_findAll: {
         parameters: {
             query?: {
-                /** @description Comma-separated include flags, e.g. `includeType=all`. Available: all */
-                includeType?: string;
-                /** @description Filters in `key:value` format, comma-separated, e.g. `filterBy=agentId:<uuid>`. Available: agentId */
-                filterBy?: string;
-                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                /** @description Set to true to include disabled entity types the workspace is granted. */
+                includeDisabled?: boolean;
+                /** @description Set to true to include enabled types that are not granted to the active workspace. */
+                includeCatalog?: boolean;
+                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
                 expansion?: string;
             };
             header?: never;
@@ -6642,232 +6832,423 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Tasks visible to the caller */
+            /** @description Entity types in the workspace. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskListItemResponseDto"][];
+                    "application/json": components["schemas"]["ObjectTypeResponseDto"][];
                 };
             };
         };
     };
-    TasksController_findOne: {
+    ObjectTypesController_upsertBySlug: {
         parameters: {
             query?: {
-                /** @description Comma-separated fields to expand, e.g. `expansion=messages,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
+                expansion?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertObjectTypeBySlugDto"];
+            };
+        };
+        responses: {
+            /** @description The created or updated entity type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
+                };
+            };
+        };
+    };
+    ObjectTypesController_findBySlug: {
+        parameters: {
+            query?: {
+                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
                 expansion?: string;
             };
             header?: never;
             path: {
-                taskId: string;
+                slug: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The requested task */
+            /** @description The requested entity type. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskResponseDto"];
+                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
                 };
             };
         };
     };
-    TasksController_delete: {
+    ObjectTypesController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated fields to expand. Available: description, attributeSchema, stateSchema, createdAt, updatedAt, createdBy, countObjects. */
+                expansion?: string;
+            };
             header?: never;
             path: {
-                taskId: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description The deleted task record */
+            /** @description The requested entity type. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeletedTaskResponseDto"];
+                    "application/json": components["schemas"]["ObjectTypeResponseDto"];
                 };
             };
         };
     };
-    TasksController_update: {
+    ObjectsController_findAll: {
         parameters: {
             query?: {
-                /** @description Comma-separated fields to expand, e.g. `expansion=description,updatedAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                /** @description Filter by entity type ID. */
+                objectTypeId?: string;
+                /** @description Platform admin only. Limit records to this workspace. Omit to list every workspace. */
+                workspaceId?: string;
+                /** @description Filter by entity type slug. */
+                objectTypeSlug?: string;
+                /** @description Filter by a single state ID. */
+                state?: string;
+                /** @description Filter by multiple state IDs, supplied as a comma-separated list. */
+                states?: string;
+                /** @description Case-insensitive search on the entity name. */
+                search?: string;
+                /** @description Field to sort by (for example name, createdAt, updatedAt). Defaults to updatedAt. */
+                sortBy?: string;
+                /** @description Sort direction. Defaults to asc when sortBy is supplied. */
+                sortOrder?: "asc" | "desc";
+                /** @description Page number (1-based). Defaults to 1. */
+                page?: number;
+                /** @description Items per page. Defaults to 25, capped at 100. */
+                pageSize?: number;
+                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
                 expansion?: string;
             };
             header?: never;
-            path: {
-                taskId: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["UpdateTaskDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description The updated task */
+            /** @description Paginated list of entities. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskResponseDto"];
+                    "application/json": components["schemas"]["PaginatedObjectsResponseDto"];
                 };
             };
         };
     };
-    AgentTasksController_create: {
+    ObjectsController_create: {
         parameters: {
             query?: {
-                /** @description Comma-separated fields to expand, e.g. `expansion=description,createdAt`. Available: createdAt, updatedAt, description, agent, project, messages, messageCreatedAt, messageUsage, finishReason, customIdentifier */
+                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
                 expansion?: string;
             };
             header?: never;
-            path: {
-                agentId: string;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["CreateTaskDto"];
+                "application/json": components["schemas"]["CreateObjectDto"];
             };
         };
         responses: {
-            /** @description The created (or deduplicated existing) task */
+            /** @description The newly created entity. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TaskResponseDto"];
+                    "application/json": components["schemas"]["ObjectResponseDto"];
                 };
             };
         };
     };
-    AgentTasksController_messageTaskOrCreate: {
+    ObjectsController_findOne: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
+                expansion?: string;
+            };
             header?: never;
             path: {
-                taskId: string;
-                agentId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageTaskDto"];
-            };
-        };
-        responses: {
-            /** @description The completed agent turn: either a plain text response or the assistant messages in AI SDK UIMessage format */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": string | {
-                        [key: string]: unknown;
-                    }[];
-                };
-            };
-        };
-    };
-    AgentTasksController_resumeStreamMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                taskId: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody?: never;
         responses: {
-            /** @description SSE stream of the in-flight agent turn, replayed via the resumable stream */
+            /** @description The requested entity. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": string;
+                    "application/json": components["schemas"]["ObjectResponseDto"];
                 };
-            };
-            /** @description No active stream to resume */
-            204: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
             };
         };
     };
-    AgentTasksController_streamMessageTaskOrCreate: {
+    ObjectsController_delete: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                taskId: string;
-                agentId: string;
+                id: string;
             };
             cookie?: never;
         };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["MessageTaskDto"];
-            };
-        };
+        requestBody?: never;
         responses: {
-            /** @description SSE stream of the agent turn in AI SDK UIMessage chunk format */
+            /** @description True when the entity was soft deleted. */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "text/event-stream": string;
+                    "application/json": boolean;
                 };
             };
         };
     };
-    AgentTasksController_stopStreamMessage: {
+    ObjectsController_update: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Comma-separated fields to expand. Available: attributes, objectType, createdBy, createdAt, updatedAt, stateHistory. */
+                expansion?: string;
+            };
             header?: never;
             path: {
-                taskId: string;
+                id: string;
             };
             cookie?: never;
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["StreamMessageStopDto"];
+                "application/json": components["schemas"]["UpdateObjectDto"];
             };
         };
         responses: {
-            /** @description Cancellation was requested (or no stream was active) */
+            /** @description The updated entity. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectResponseDto"];
+                };
+            };
+        };
+    };
+    ObjectsController_changeState: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeObjectStateDto"];
+            };
+        };
+        responses: {
+            /** @description The entity after the state change. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeObjectStateResponseDto"];
+                };
+            };
+        };
+    };
+    ObjectsController_getStateHistory: {
+        parameters: {
+            query?: {
+                /** @description Maximum number of history entries to return (1-500). Defaults to 50. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description State changes for the entity, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectStateHistoryEntryResponseDto"][];
+                };
+            };
+        };
+    };
+    ObjectsController_getValidTransitions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current state, valid transitions and all defined states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ObjectStateTransitionsResponseDto"];
+                };
+            };
+        };
+    };
+    ObjectsController_importEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description ID of the entity type to import into. */
+                    entityTypeId: string;
+                    /** @description Maps source columns from the parsed data to fields on the entity type. */
+                    columnMappings: {
+                        /** @description Column name as it appears in the source rows. */
+                        sourceColumn: string;
+                        /** @description Field ID on the entity type. Use "name" or "entityName" to map the entity name. */
+                        targetFieldId: string;
+                        /**
+                         * @description Optional transformation applied to the value before saving.
+                         * @enum {string}
+                         */
+                        transform?: "none" | "date" | "number" | "boolean";
+                    }[];
+                    /** @description Parsed rows, each keyed by source column name. */
+                    rows: {
+                        [key: string]: string;
+                    }[];
+                    /** @description When true, rows matching an existing entity via matchField update that entity instead of creating a new one. Defaults to false. */
+                    updateExisting?: boolean;
+                    /** @description Attribute field used to match existing entities when updateExisting is true. */
+                    matchField?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Summary of the import, including per-row errors. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportEntitiesResponseDto"];
+                };
+            };
+        };
+    };
+    ObjectsController_exportEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description ID of the entity type to export. */
+                    entityTypeId: string;
+                    /** @description Attribute field IDs to include as columns. The id, name and state columns are always included. */
+                    fieldIds: string[];
+                    /** @description Optional attribute filters applied to the export. */
+                    filters?: {
+                        /** @description Attribute field ID to filter on. */
+                        fieldId: string;
+                        /** @description Filter operator. Supported: equals, contains, isEmpty, isNotEmpty. */
+                        operator: string;
+                        /** @description Value to compare against. */
+                        value: unknown;
+                    }[];
+                    /**
+                     * @description Intended file format. Defaults to csv. Does not change the JSON response shape.
+                     * @enum {string}
+                     */
+                    format?: "csv" | "xlsx";
+                };
+            };
+        };
+        responses: {
+            /** @description Flat export rows. Each row contains id, name, state, createdAt, updatedAt, and the requested attribute fields. */
             201: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
                     "application/json": {
-                        /** @example true */
-                        ok?: boolean;
-                    };
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+        };
+    };
+    ObjectsController_getImportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entityTypeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import template columns and sample row. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportTemplateResponseDto"];
                 };
             };
         };

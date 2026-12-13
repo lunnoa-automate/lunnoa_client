@@ -29,6 +29,12 @@ export {
 } from './streaming/agent-chat';
 export { parseSseStream, parseSseEvents, type SseEvent } from './streaming/sse';
 export {
+  getToolApprovalRequests,
+  pendingApprovalIdOf,
+  PENDING_TOOL_APPROVAL_STATUS,
+  type ToolApprovalRequest,
+} from './streaming/tool-approvals';
+export {
   ExecutionProgressStream,
   type ExecutionProgressPayload,
   type ExecutionStreamEvent,
@@ -45,7 +51,16 @@ export {
 } from './resources/executions';
 export {
   ApprovalsResource,
+  type ApprovalAgentTool,
+  type ApprovalAttestation,
   type ApprovalChangeRow,
+  type ApprovalInboxOptions,
+  type ApprovalSource,
+  type ApprovalStatus,
+  type WaitForApprovalOptions,
+  isAgentToolApproval,
+  isTerminalApprovalStatus,
+  TERMINAL_APPROVAL_STATUSES,
   type ApprovalDecisionBody,
   type ApprovalDecisionResult,
   type ApprovalInboxItem,
@@ -119,6 +134,9 @@ export {
   type AgentFileDefinition,
   type AgentFileInput,
   type AgentFileSettings,
+  type AgentToolApprovalKind,
+  type AgentToolApprovalPolicy,
+  TOOL_APPROVAL_KINDS,
   type AgentFileTool,
   type AgentSlugOrId,
   type WorkflowFileDefinition,

@@ -1,3 +1,9 @@
+## [3.3.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.2.0...v3.3.0) (2026-12-13)
+
+### Features
+
+* **approvals:** agent tool approvals (CTO-599) ([af181c7](https://github.com/lunnoa-automate/lunnoa_client/commit/af181c7f7265b43cf6715f7c99ed1a551029795b))
+
 ## [3.2.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.1.0...v3.2.0) (2026-12-11)
 
 ### Features

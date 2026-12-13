@@ -157,6 +157,16 @@ export function agentDefinitionToUpsert(
       .filter((id): id is string => Boolean(id)),
     workflowIds: workflowIds.length ? workflowIds : undefined,
     tools,
+    ...(authored.toolApprovals !== undefined
+      ? {
+          settings: {
+            toolApprovalPolicy:
+              authored.toolApprovals === null
+                ? null
+                : { enabled: true, ...authored.toolApprovals },
+          },
+        }
+      : {}),
     codeSource: options?.codeSource ?? 'generated',
     ...syncFields(options),
   };

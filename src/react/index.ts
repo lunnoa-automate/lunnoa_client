@@ -41,9 +41,16 @@ export {
 } from './use-approvals-inbox';
 
 export {
+  useToolApprovals,
+  type ToolApprovalState,
+  type UseToolApprovalsOptions,
+  type UseToolApprovalsResult,
+} from './use-tool-approvals';
+
+export {
   useEntityList,
   type EntityListStatus,
   type UseEntityListOptions,
   type UseEntityListResult,
 } from './use-entity-list';
-
+

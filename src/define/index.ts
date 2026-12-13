@@ -16,6 +16,7 @@ import {
 import type {
   AgentFileDefinition,
   AgentFileInput,
+  AgentToolApprovalPolicy,
   WorkflowGraphFileDefinition,
   WorkflowGraphFileInput,
   WorkflowStepsFileDefinition,
@@ -213,6 +214,11 @@ export interface AgentDefinition {
   connections?: ConnectionDefinition[];
   /** Action and/or workflow tool refs. */
   tools?: AgentToolDefinition[];
+  /**
+   * Approval cases for the agent's write, send and delete tool calls.
+   * `enabled` defaults to true when this is set. Pass `null` to turn approvals off.
+   */
+  toolApprovals?: AgentToolApprovalPolicy | null;
 }
 
 export function defineConnection(
@@ -638,6 +644,8 @@ export type {
   AgentFileDefinition,
   AgentFileInput,
   AgentFileSettings,
+  AgentToolApprovalKind,
+  AgentToolApprovalPolicy,
   AgentFileTool,
   AgentLinkById,
   AgentLinkBySlug,
@@ -655,7 +663,7 @@ export type {
   WorkflowTriggerFile,
   WorkflowUseFile,
 } from './files';
-export { isAgentFileShape } from './files';
+export { isAgentFileShape, TOOL_APPROVAL_KINDS } from './files';
 
 export function resolveActionId(action: ActionDefinition): string {
   const id = action.id.trim();

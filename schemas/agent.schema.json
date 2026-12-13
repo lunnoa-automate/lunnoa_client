@@ -176,6 +176,25 @@
         "input": { "type": "object" }
       }
     },
+    "toolApprovalPolicy": {
+      "type": "object",
+      "description": "Approval cases for the agent's write, send and delete tool calls. A gated call opens a case in the Approvals inbox and runs once approved.",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "kinds": {
+          "type": "array",
+          "items": { "enum": ["write", "send", "delete"] },
+          "uniqueItems": true
+        },
+        "userIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+        "roleIds": { "type": "array", "items": { "type": "string" }, "maxItems": 100 },
+        "requiredCount": { "type": "integer", "minimum": 1, "maximum": 10 },
+        "expiryHours": { "type": "number", "minimum": 1, "maximum": 720 },
+        "excludeRequester": { "type": "boolean" },
+        "gateSandboxCommands": { "type": "boolean" }
+      }
+    },
     "settings": {
       "type": "object",
       "additionalProperties": false,
@@ -203,6 +222,9 @@
         "memoryRetentionDays": { "type": "number" },
         "enablePlanning": { "type": "boolean" },
         "requirePlanApproval": { "type": "boolean" },
+        "toolApprovalPolicy": {
+          "oneOf": [{ "$ref": "#/$defs/toolApprovalPolicy" }, { "type": "null" }]
+        },
         "enableToolResultOffload": { "type": "boolean" },
         "toolResultOffloadThresholdBytes": { "type": "number" },
         "longHorizonMode": { "type": "boolean" },

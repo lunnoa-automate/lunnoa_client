@@ -198,6 +198,41 @@ Author the step with `defineRequestApproval({ title, description, details, befor
 
 Do not use `submitInput` for Request Approval nodes; that path is for generic `NEEDS_INPUT` forms.
 
+### Agent tool approvals
+
+An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a case in the same Approvals inbox (`source: 'agent_tool'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
+
+```typescript
+// Turn it on when you deploy the agent (`enabled` defaults to true here):
+defineAgent({
+  slug: 'ssi-agent',
+  model,
+  instructions,
+  toolApprovals: { kinds: ['send', 'delete'], roleIds: [opsLeadRoleId], requiredCount: 2 },
+});
+// Agent JSON files use settings.toolApprovalPolicy with the same fields.
+
+// Only agent cases, across every page:
+for await (const item of lunnoa.approvals.iterateInbox()) {
+  if (isAgentToolApproval(item)) console.log(item.agentTool.toolName, item.agentTool.agent?.name);
+}
+
+// Scripts: wait until decided and, if approved, until the tool has run.
+const done = await lunnoa.approvals.waitForDecision(approvalId, { untilToolExecuted: true, timeoutMs: 3_600_000 });
+console.log(done.status, done.agentTool?.result);
+
+// Audit: policy snapshot, frozen request with its hash, and every decision.
+const attestation = await lunnoa.approvals.attestation(approvalId);
+```
+
+In a chat UI, `getToolApprovalRequests(messages)` lists the held calls, and the React hook `useToolApprovals(messages)` follows each case until it is decided and the tool has run (`status`, `result`, `settled`). `useApprovalsInbox({ source: 'agent_tool' })` shows only agent cases.
+
+```tsx
+const chat = useAgentChat(agentId);
+const { pending } = useToolApprovals(chat.messages);
+// pending[0].toolName, pending[0].input, pending[0].status
+```
+
 ### Stream agent chat
 
 The streaming module is hand-written (code generators handle SSE poorly) and speaks the same wire protocol as the bundled UI: AI SDK `UIMessage` chunks, SSE-framed, resumable.

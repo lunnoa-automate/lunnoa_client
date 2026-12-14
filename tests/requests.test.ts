@@ -88,6 +88,30 @@ describe('defineRequest', () => {
     });
   });
 
+  it('maps approval details and four-eyes to the step input keys', () => {
+    const action = defineRequest({
+      type: 'approval',
+      title: 'SSI change',
+      description: 'Beneficiary bank changed.',
+      before: { iban: 'CH01' },
+      after: { iban: 'CH02' },
+      fieldLabels: { iban: 'IBAN' },
+      roleIds: ['Operations Lead'],
+      requesterMayNotApprove: false,
+    });
+    expect(action.input).toEqual({
+      type: 'approval',
+      title: 'SSI change',
+      instructions: 'Beneficiary bank changed.',
+      before: { iban: 'CH01' },
+      after: { iban: 'CH02' },
+      fieldLabels: { iban: 'IBAN' },
+      roleIds: ['Operations Lead'],
+      requesterMayNotApprove: 'false',
+    });
+    expect(() => defineRequest({ type: 'approval', title: ' ' })).toThrow(/title/);
+  });
+
   it('rejects an input request without fields or with a repeated field id', () => {
     expect(() => defineRequest({ type: 'input', title: 'x', fields: [] })).toThrow(/at least one field/);
     expect(() =>

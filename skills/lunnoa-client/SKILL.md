@@ -472,12 +472,12 @@ Put `paths` on the **last** step of a list. Steps after the branch go inside
 each path. Paths do not merge back together.
 
 ```ts
-const approval = defineRequestApproval({
+const approval = defineRequest.approval({
   title: 'SSI change',
   description: 'Beneficiary bank changed after the callback.',
   before: ref.step('load', 'values'), // omit for a new record
   after: ref.trigger('newValues'),
-  approverRoleIds: ['Operations Lead'],
+  roleIds: ['Operations Lead'],
 });
 const split = defineAction({ id: 'flow-control_action_conditional-paths' });
 
@@ -495,13 +495,13 @@ steps: [
 ] }
 ```
 
-- `defineRequestApproval` is a typed `defineAction` for Request Approval.
+- `defineRequest.approval` is a typed `defineAction` for an approval Request.
   Approvers see the title, `description` (Markdown), `details` (key facts),
   and with `before`/`after` a field / before / after table with changed
   fields marked (`fieldLabels` names them). Map `requestedBy` (id, email or
   name) when someone other than the run starter asked, e.g. a form or
   webhook. `requesterMayNotApprove` (four-eyes) is on unless `false`.
-- `paths` works on Request Approval (at most two: approved first, then
+- `paths` works on an approval Request (at most two: approved first, then
   rejected; labels `Approved` / `Rejected`), Conditional Paths (with `when`),
   and Manually Decide Path (no `when`).
 - `when` conditions: `field` is exactly one `ref.trigger` / `ref.step`.
@@ -851,7 +851,7 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 });
 ```
 
-Do **not** use `submitInput` for Request Approval nodes; that is for generic
+Do **not** use `submitInput` for Request steps; that is for generic
 `NEEDS_INPUT` forms. Partial approvals keep the execution paused; terminal
 decisions resume it. `eligibleApprovers` is the people who can still decide,
 with emails (capped; not Azure object IDs).
@@ -908,8 +908,8 @@ const { pending } = useToolApprovals(chat.messages);
 3. Call `discovery.enabledFeatures()` and hide unsupported areas.
 4. Build forms/tables from `attributeSchema` / `customInputConfig` (or the generated types).
 5. Render workflow progress from `executionPath`; handle `NEEDS_INPUT` with `requests.forNode` and `requests.respondForNode`.
-6. For single-action calls, use `actions.run`; for linear multi-step, use `runs.start` / `defineWorkflow`. Save agents and workflows as JSON in `lunnoa/` and use `npx lunnoa-client status`, then `pull`, then `push` (section 5d). Ask the human before `--force`. Use `npx @lunnoa/client workflows|agents deploy` for a TypeScript file that needs code (`codeSource: generated`). Discover actions via `npx @lunnoa/client tools list|get|search` (or `workflowApps.list()`). Discover triggers via `apps get <appId> --json` and pass `defineTrigger` on `defineWorkflow` (omit it for Manually Run with no fields). `runs.start` does not save the trigger. Pass trigger inputs and earlier step outputs into step settings with `ref.trigger` / `ref.step` (key the source step). Branch with `paths` on Request Approval or Conditional Paths (last step only). Discover agent models via `npx @lunnoa/client ai-connections list --json` (or `aiConnections.list()`).
-7. For Request steps (input or approval), use `requests.inbox` / `requests.respond` (or `requests.respondForNode`). For old Request Approval nodes, `approvals.inbox` / `approvals.decide` still work. Agent tool calls held for approval show up in the same inbox with `source: 'agent_tool'` (section 9b).
+6. For single-action calls, use `actions.run`; for linear multi-step, use `runs.start` / `defineWorkflow`. Save agents and workflows as JSON in `lunnoa/` and use `npx lunnoa-client status`, then `pull`, then `push` (section 5d). Ask the human before `--force`. Use `npx @lunnoa/client workflows|agents deploy` for a TypeScript file that needs code (`codeSource: generated`). Discover actions via `npx @lunnoa/client tools list|get|search` (or `workflowApps.list()`). Discover triggers via `apps get <appId> --json` and pass `defineTrigger` on `defineWorkflow` (omit it for Manually Run with no fields). `runs.start` does not save the trigger. Pass trigger inputs and earlier step outputs into step settings with `ref.trigger` / `ref.step` (key the source step). Branch with `paths` on an approval Request or Conditional Paths (last step only). Discover agent models via `npx @lunnoa/client ai-connections list --json` (or `aiConnections.list()`).
+7. For Request steps (input or approval), use `requests.inbox` / `requests.respond` (or `requests.respondForNode`). `approvals.inbox` / `approvals.decide` still work for approvals. Agent tool calls held for approval show up in the same inbox with `source: 'agent_tool'` (section 9b).
 8. Chat: stream via SSE, handle resume (reconnects) and stop, load history from the task.
 9. Handle `LunnoaApiError`: 401 → re-auth; 403 → hide the capability; 429 → back off.
 10. Do not use toolkit `createAction` when you meant client `defineAction`.

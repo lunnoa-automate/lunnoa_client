@@ -242,15 +242,12 @@ export function defineAction(
   return { kind: DEFINE_KINDS.action, ...config };
 }
 
-export const REQUEST_APPROVAL_ACTION_ID =
-  'flow-control_action_request-approval';
-
 /**
- * Inputs of the Request Approval step. Every value may be a `ref.*` mapping.
+ * Inputs of an approval Request. Every value may be a `ref.*` mapping.
  * Approvers see the title, the description, a details table, and for changes
  * a field / before / after table with changed fields marked.
  */
-export interface RequestApprovalInput {
+interface RequestApprovalFields {
   title: string;
   /** Explains the request (Markdown). Stored under the key `instructions`. */
   description?: string;
@@ -279,47 +276,13 @@ export interface RequestApprovalInput {
   requesterMayNotApprove?: boolean;
 }
 
-/**
- * Typed `defineAction` for the Request Approval step. Use `paths` on the step
- * for the Approved / Rejected branches.
- *
- * ```ts
- * const review = defineRequestApproval({
- *   title: 'SSI change',
- *   before: ref.step('load_ssi', 'values'),
- *   after: ref.trigger('newValues'),
- *   approverRoleIds: ['Operations Lead'],
- * });
- * ```
- */
-export function defineRequestApproval(
-  input: RequestApprovalInput,
-  options: Pick<ActionDefinition, 'name' | 'description'> = {},
-): ActionDefinition {
-  if (!input.title?.trim()) {
-    throw new Error('defineRequestApproval requires a title');
-  }
-  const { description, requesterMayNotApprove, ...rest } = input;
-  return defineAction({
-    id: REQUEST_APPROVAL_ACTION_ID,
-    ...options,
-    input: {
-      ...rest,
-      ...(description !== undefined ? { instructions: description } : {}),
-      ...(requesterMayNotApprove !== undefined
-        ? { requesterMayNotApprove: requesterMayNotApprove ? 'true' : 'false' }
-        : {}),
-    },
-  });
-}
-
 export const REQUEST_ACTION_ID = 'flow-control_action_request';
 
 /** One field the person fills in on an `input` Request. */
 export type RequestInputFieldDefinition = TriggerInputFieldDefinition;
 
 type RequestStepShared = Omit<
-  RequestApprovalInput,
+  RequestApprovalFields,
   'approverUserIds' | 'approverRoleIds'
 > & {
   /** People who may respond, by workspace user id, email or name. */
@@ -484,11 +447,9 @@ function collectRefs(value: unknown, out: string[][]): void {
 }
 
 const CONDITIONAL_PATHS_ID = 'flow-control_action_conditional-paths';
-const APPROVAL_ID = 'flow-control_action_request-approval';
 const BRANCHING_ACTION_IDS = new Set([
   CONDITIONAL_PATHS_ID,
   'flow-control_action_manually-decide-paths',
-  APPROVAL_ID,
   REQUEST_ACTION_ID,
 ]);
 const PATH_CONDITION_SET = new Set<string>(PATH_CONDITIONS);
@@ -557,9 +518,6 @@ function assertStepRefs(config: Omit<WorkflowDefinition, 'kind'>): void {
         throw new Error(
           `${where}: a step with paths must be the last step in its list. Put later steps inside each path.`,
         );
-      }
-      if (actionId === APPROVAL_ID && step.paths.length > 2) {
-        throw new Error(`${where}: Request Approval takes at most two paths (approved, then rejected).`);
       }
       if (actionId === REQUEST_ACTION_ID) {
         const requestType = (step.use?.input as { type?: unknown } | undefined)?.type;

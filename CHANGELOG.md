@@ -1,3 +1,9 @@
+## [3.4.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.3.0...v3.4.0) (2026-12-14)
+
+### Features
+
+* Requests resource with input, approval and choice types ([fadfc00](https://github.com/lunnoa-automate/lunnoa_client/commit/fadfc006d8d1d3c521fd46d43b87b0ecf25a0592))
+
 ## [3.3.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.2.0...v3.3.0) (2026-12-13)
 
 ### Features

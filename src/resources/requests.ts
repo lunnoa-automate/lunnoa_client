@@ -10,7 +10,7 @@ import {
 } from './approvals';
 
 /** What a Request step asks for: a form (`input`) or a decision (`approval`). */
-export type RequestType = 'input' | 'approval';
+export type RequestType = 'input' | 'approval' | 'choice';
 
 /** Request states. `submitted` is the finished state of an `input` request. */
 export type RequestStatus =
@@ -57,12 +57,15 @@ export type RequestItem = ApprovalInboxItem & {
   fields?: RequestField[];
   /** `input` only: the submitted values, once answered. */
   response?: Record<string, unknown>;
+  /** `choice` only: the paths the person can pick. Answer with `{ pathId }`. */
+  options?: Array<{ pathId: string; label: string }>;
 };
 
 /** `values` answers an `input` request; `decision` answers an `approval`. */
 export type RespondBody =
   | { values: Record<string, unknown>; decision?: undefined; comment?: undefined }
-  | { decision: 'approved' | 'rejected'; comment?: string; values?: undefined };
+  | { decision: 'approved' | 'rejected'; comment?: string; values?: undefined }
+  | { pathId: string; values?: undefined; decision?: undefined };
 
 /**
  * One resource for both Request types, backed by the workspace Requests API.

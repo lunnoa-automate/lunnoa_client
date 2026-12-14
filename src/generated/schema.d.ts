@@ -1328,26 +1328,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/webhooks/executions/{executionId}/nodes/{nodeId}/input": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Continue a paused workflow step
-         * @description Unauthenticated endpoint that continues a paused Pause or Manually Decide Path step (and force-continues a Merge Paths step) in an execution. Body values are passed to the step. Request steps (input or approval) are not answered here; they use POST /executions/{executionId}/nodes/{nodeId}/requests or an emailed link. The endpoint acknowledges receipt immediately and the execution resumes asynchronously.
-         */
-        post: operations["WebhookController_executionStepEventPOST"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/object-types": {
         parameters: {
             query?: never;
@@ -1582,6 +1562,26 @@ export interface paths {
         get: operations["ObjectsController_getImportTemplate"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a waiting workflow step
+         * @description Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.
+         */
+        post: operations["ExecutionsController_continueNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6754,37 +6754,6 @@ export interface operations {
             };
         };
     };
-    WebhookController_executionStepEventPOST: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                executionId: string;
-                nodeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Acknowledgement that the input was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     ObjectTypesController_findAll: {
         parameters: {
             query?: {
@@ -7218,6 +7187,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportTemplateResponseDto"];
+                };
+            };
+        };
+    };
+    ExecutionsController_continueNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                executionId: string;
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledgement; poll the execution to track progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };

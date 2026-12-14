@@ -244,26 +244,21 @@ export class ExecutionsResource {
   }
 
   /**
-   * Continues a paused Pause or Manually Decide Path step (status
-   * `NEEDS_INPUT` in `executionPath`, which carries the `nodeId`). Request
-   * steps are not answered here: use `requests.respondForNode`.
-   * The server acknowledges immediately and resumes asynchronously. Follow up
-   * with {@link waitUntilFinished}.
+   * Manually continues a Wait / Schedule step (status `SCHEDULED`) or
+   * force-continues a Merge Paths step (status `WAITING`). Requests are not
+   * continued here: use `requests.respondForNode`. Authenticated; the server
+   * acknowledges immediately and resumes asynchronously. Follow up with
+   * {@link waitUntilFinished}.
    */
-  async submitInput(
-    executionId: string,
-    nodeId: string,
-    values: Record<string, unknown>,
-  ): Promise<void> {
+  async continueNode(executionId: string, nodeId: string): Promise<void> {
     await this.http.post<unknown>(
-      `/api/webhooks/executions/${executionId}/nodes/${nodeId}/input`,
-      { body: values },
+      `/api/executions/${executionId}/nodes/${nodeId}/continue`,
     );
   }
 
   /**
    * Submit an approve/reject decision for a Request Approval node.
-   * Uses the authenticated Approvals API (not the public input webhook).
+   * Uses the authenticated Approvals API .
    * Partial approvals keep the execution paused; terminal decisions resume it.
    */
   async submitApproval(

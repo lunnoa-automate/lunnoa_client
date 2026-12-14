@@ -198,9 +198,9 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 
 `lunnoa.approvals.get(approvalId)` returns one approval with its `request` (description, details, before/after changes, requester, frozen when the step paused). With four-eyes on (the step default), the requester cannot decide their own request.
 
-Author the step with `defineRequestApproval({ title, description, details, before, after, approverRoleIds, ... })`, a typed `defineAction`.
+Author the step with `defineRequest.approval({ title, description, details, before, after, roleIds, ... })`, a typed `defineAction`. Use `defineRequest.choice` to let a person pick one of several paths (answer with `{ pathId }`) and `defineRequest.pause` for a plain confirmation.
 
-Do not use `submitInput` for Request steps; it only continues a paused Pause or Manually Decide Path step.
+Use `executions.continueNode` only for Wait / Schedule and Merge Paths steps; Requests are answered with `requests.respondForNode`.
 
 ### Agent tool approvals
 

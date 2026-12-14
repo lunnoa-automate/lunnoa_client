@@ -13,7 +13,7 @@ export interface UseRequestsOptions {
   /** Inbox filter; defaults to `pending`. `done` includes answered input requests. */
   status?: 'pending' | 'done' | string;
   /** Keep only one type. Filters the loaded page. */
-  type?: 'input' | 'approval';
+  type?: 'input' | 'approval' | 'choice';
   /** Poll interval in ms. Off by default. */
   pollIntervalMs?: number;
 }

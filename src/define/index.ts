@@ -293,15 +293,21 @@ type RequestStepShared = Omit<
 
 /**
  * Inputs of the Request step. `type: 'approval'` takes a decision and has two
- * paths (Approved, Rejected). `type: 'input'` collects `fields` and continues
- * on one path; chain an approval after it to review the answers.
+ * paths (Approved, Rejected). `type: 'choice'` lets the person pick one of any
+ * number of paths (each path label is an option). `type: 'input'` collects
+ * `fields` and continues on one path; without fields it is a plain pause.
+ * Chain an approval after an input to review the answers.
  */
 export type RequestStepInput =
   | (RequestStepShared & { type: 'approval' })
+  | (RequestStepShared & { type: 'choice' })
   | (RequestStepShared & {
       type: 'input';
-      /** The form. Required for `input`. */
-      fields: RequestInputFieldDefinition[];
+      /**
+       * The form. Leave out (or empty) for a plain confirmation: the person
+       * only presses Continue, like a pause.
+       */
+      fields?: RequestInputFieldDefinition[];
       /** Also email a link to these addresses. They need no account. */
       externalEmails?: string[] | string;
     });
@@ -317,8 +323,8 @@ export type RequestStepInput =
  * ```
  *
  * Later steps read the same output for both types: `status`, `response`,
- * `approved`. `defineRequest.input(...)` and `defineRequest.approval(...)` are
- * shorthands.
+ * `approved`. `defineRequest.input(...)`, `.approval(...)`, `.choice(...)` and
+ * `.pause(...)` are shorthands.
  */
 export function defineRequest(
   input: RequestStepInput,
@@ -327,14 +333,18 @@ export function defineRequest(
   if (!input.title?.trim()) {
     throw new Error('defineRequest requires a title');
   }
-  if (input.type !== 'input' && input.type !== 'approval') {
-    throw new Error('defineRequest type must be "input" or "approval"');
+  if (
+    input.type !== 'input' &&
+    input.type !== 'approval' &&
+    input.type !== 'choice'
+  ) {
+    throw new Error('defineRequest type must be "input", "approval" or "choice"');
   }
   const { description, requesterMayNotApprove, ...rest } = input;
   if (input.type === 'input') {
-    const fields = input.fields;
-    if (!Array.isArray(fields) || fields.length === 0) {
-      throw new Error('defineRequest type "input" needs at least one field');
+    const fields = input.fields ?? [];
+    if (!Array.isArray(fields)) {
+      throw new Error('defineRequest fields must be a list');
     }
     const ids = new Set<string>();
     for (const field of fields) {
@@ -374,6 +384,17 @@ export function defineRequest(
 
 defineRequest.input = (
   input: Omit<Extract<RequestStepInput, { type: 'input' }>, 'type'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'input' }, options);
+
+defineRequest.choice = (
+  input: Omit<Extract<RequestStepInput, { type: 'choice' }>, 'type'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'choice' }, options);
+
+/** An input Request without fields: the workflow waits until a person continues it. */
+defineRequest.pause = (
+  input: Omit<Extract<RequestStepInput, { type: 'input' }>, 'type' | 'fields'>,
   options?: Pick<ActionDefinition, 'name' | 'description'>,
 ): ActionDefinition => defineRequest({ ...input, type: 'input' }, options);
 
@@ -449,7 +470,6 @@ function collectRefs(value: unknown, out: string[][]): void {
 const CONDITIONAL_PATHS_ID = 'flow-control_action_conditional-paths';
 const BRANCHING_ACTION_IDS = new Set([
   CONDITIONAL_PATHS_ID,
-  'flow-control_action_manually-decide-paths',
   REQUEST_ACTION_ID,
 ]);
 const PATH_CONDITION_SET = new Set<string>(PATH_CONDITIONS);
@@ -522,10 +542,10 @@ function assertStepRefs(config: Omit<WorkflowDefinition, 'kind'>): void {
       if (actionId === REQUEST_ACTION_ID) {
         const requestType = (step.use?.input as { type?: unknown } | undefined)?.type;
         if (requestType === 'input') {
-          throw new Error(`${where}: an input Request continues on one path. Use paths on an approval Request, or chain an approval after the input.`);
+          throw new Error(`${where}: an input Request continues on one path. Use paths on a choice or approval Request, or chain an approval after the input.`);
         }
-        if (step.paths.length > 2) {
-          throw new Error(`${where}: an approval Request takes at most two paths (approved, then rejected).`);
+        if (requestType !== 'choice' && step.paths.length > 2) {
+          throw new Error(`${where}: an approval Request takes at most two paths (approved, then rejected). Use type "choice" for more.`);
         }
       }
       const labels = new Set<string>();

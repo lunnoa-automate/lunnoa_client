@@ -4172,61 +4172,6 @@
         "x-public": true
       }
     },
-    "/api/webhooks/executions/{executionId}/nodes/{nodeId}/input": {
-      "post": {
-        "description": "Unauthenticated endpoint that continues a paused Pause or Manually Decide Path step (and force-continues a Merge Paths step) in an execution. Body values are passed to the step. Request steps (input or approval) are not answered here; they use POST /executions/{executionId}/nodes/{nodeId}/requests or an emailed link. The endpoint acknowledges receipt immediately and the execution resumes asynchronously.",
-        "operationId": "WebhookController_executionStepEventPOST",
-        "parameters": [
-          {
-            "name": "executionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "nodeId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "description": "Map of input values for the fields of the waiting node, keyed by field ID. Alternatively wrap values under customInputConfigValues (builder-compatible shape)."
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Acknowledgement that the input was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "description": "Empty acknowledgement body"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Continue a paused workflow step",
-        "tags": [
-          "Webhooks"
-        ],
-        "x-public": true
-      }
-    },
     "/api/object-types": {
       "get": {
         "description": "Returns object types granted to the active workspace. Set includeCatalog to also list enabled types the workspace does not have, as name and description only.",
@@ -5111,6 +5056,51 @@
           "Entities"
         ],
         "x-public": true
+      }
+    },
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+      "post": {
+        "summary": "Continue a waiting workflow step",
+        "description": "Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.",
+        "operationId": "ExecutionsController_continueNode",
+        "parameters": [
+          {
+            "name": "executionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement; poll the execution to track progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Executions"
+        ]
       }
     }
   },

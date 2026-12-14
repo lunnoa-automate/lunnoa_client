@@ -112,8 +112,9 @@ describe('defineRequest', () => {
     expect(() => defineRequest({ type: 'approval', title: ' ' })).toThrow(/title/);
   });
 
-  it('rejects an input request without fields or with a repeated field id', () => {
-    expect(() => defineRequest({ type: 'input', title: 'x', fields: [] })).toThrow(/at least one field/);
+  it('allows an input request without fields (pause) and rejects a repeated field id', () => {
+    const pause = defineRequest.pause({ title: 'Continue when ready' });
+    expect((pause as any).input).toMatchObject({ type: 'input', customInputConfigValues: [] });
     expect(() =>
       defineRequest.input({ title: 'x', fields: [{ id: 'a' }, { id: 'a' }] }),
     ).toThrow(/used twice/);
@@ -139,5 +140,26 @@ describe('defineRequest', () => {
       });
     expect(() => make(approval)).not.toThrow();
     expect(() => make(input)).toThrow(/continues on one path/);
+  });
+
+  it('allows any number of paths on a choice and at most two on an approval', () => {
+    const done = defineAction({ id: 'flow-control_action_wait' });
+    const make = (use: ReturnType<typeof defineRequest>, count: number) =>
+      defineWorkflow({
+        slug: 'w',
+        name: 'w',
+        steps: [
+          {
+            use,
+            paths: Array.from({ length: count }, (_, i) => ({
+              label: `Path ${i + 1}`,
+              steps: [{ use: done }],
+            })),
+          },
+        ],
+      });
+    const choice = defineRequest.choice({ title: 'Which route?' });
+    expect(() => make(choice, 4)).not.toThrow();
+    expect(() => make(defineRequest.approval({ title: 'r' }), 3)).toThrow(/at most two paths/);
   });
 });

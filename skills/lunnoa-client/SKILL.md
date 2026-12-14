@@ -500,8 +500,9 @@ steps: [
   name) when someone other than the run starter asked, e.g. a form or
   webhook. `requesterMayNotApprove` (four-eyes) is on unless `false`.
 - `paths` works on an approval Request (at most two: approved first, then
-  rejected; labels `Approved` / `Rejected`), Conditional Paths (with `when`),
-  and Manually Decide Path (no `when`).
+  rejected; labels `Approved` / `Rejected`), a choice Request (any number;
+  each path label is an option the person picks), and Conditional Paths
+  (with `when`).
 - `when` conditions: `field` is exactly one `ref.trigger` / `ref.step`.
   `condition` is one of `PATH_CONDITIONS` (equals, contains, is_empty,
   is_true, is_greater_than, is_less_than, matches_regex, is_in_the_past, ...).
@@ -726,20 +727,23 @@ if (waiting) {
 Rules for agents building workflows:
 
 - Pick the type, not a system: a person **gives data** -> `input`; a person
-  **decides** -> `approval`. To have given data checked, chain an `approval`
+  **decides yes/no** -> `approval`; a person **picks a route** -> `choice`
+  (`defineRequest.choice`, one path per option); a person **just confirms**
+  -> `defineRequest.pause` (an input without fields). To have given data checked, chain an `approval`
   after the `input` and show it the answers with `details`.
 - Both types give later steps the same output: `status`, `response`
   (the submitted values), `approved`, `respondedBy`.
-- `paths` (Approved, Rejected) are only valid on an `approval` Request. An
-  `input` continues on one path.
+- `paths` are valid on `approval` (max two) and `choice` (any number). An
+  `input` continues on one path. Answer a choice with `{ pathId }`, taken from
+  `options` on `requests.get(id)`.
 - `externalEmails` works for `input` only. People outside the workspace answer
   through the emailed single-use link; there is no external approval.
-- `executions.submitInput` (public input webhook) only continues a paused
-  Pause or Manually Decide Path step. It is rejected for Request steps.
+- `executions.continueNode` (authenticated) continues a Wait / Schedule step
+  or force-continues a Merge Paths step. Requests use `requests.respondForNode`.
 
 `lunnoa.requests.inbox()` lists both types (`type`, `canDecide`, `canRespond`);
 `get(id)` adds `fields` and `response`. `waitForResponse(id)` polls until the
-request is `approved`, `rejected`, `expired` or `submitted`.
+request is `approved`, `rejected`, `expired` or `submitted` (input and choice).
 
 ---
 
@@ -849,7 +853,7 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 });
 ```
 
-Do **not** use `submitInput` for Request steps; use `requests.respondForNode`. Partial approvals keep the execution paused; terminal
+Do **not** use `continueNode` for Request steps; use `requests.respondForNode`. Partial approvals keep the execution paused; terminal
 decisions resume it. `eligibleApprovers` is the people who can still decide,
 with emails (capped; not Azure object IDs).
 

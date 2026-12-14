@@ -5,6 +5,24 @@
  * Not the same as `@lunnoa/toolkit` `createAction` / `createApp` (in-platform apps).
  */
 
+import {
+  acceptAgentFile,
+  acceptWorkflowGraphFile,
+  acceptWorkflowStepsFile,
+  isAgentFileInput,
+  isWorkflowGraphInput,
+  isWorkflowStepsFile,
+} from './files';
+import type {
+  AgentFileDefinition,
+  AgentFileInput,
+  AgentToolApprovalPolicy,
+  WorkflowGraphFileDefinition,
+  WorkflowGraphFileInput,
+  WorkflowStepsFileDefinition,
+  WorkflowStepsFileInput,
+} from './files';
+
 export const DEFINE_KINDS = {
   connection: 'connection',
   aiConnection: 'aiConnection',
@@ -48,6 +66,11 @@ export interface ActionDefinition {
   input?: Record<string, unknown>;
   name?: string;
   description?: string;
+  /**
+   * Agent tools only: calling this action opens an approval case first and
+   * runs once approved. Default false: the action runs directly.
+   */
+  requireApproval?: boolean;
 }
 
 /** One field on a Manually Run trigger. Stored as `customInputConfig`. */
@@ -94,6 +117,13 @@ export interface WorkflowStepDefinition {
   /** Per-step input overrides. Values may contain `ref.trigger` / `ref.step`. */
   input?: Record<string, unknown>;
   name?: string;
+  description?: string;
+  retrySettings?: {
+    enabled: boolean;
+    maxAttempts: number;
+    delaySeconds: number;
+  };
+  continueOnFailure?: { enabled: boolean };
   /**
    * Branches after this step. Only on Conditional Paths, Manually Decide Path,
    * or Request Approval (approved path first, then rejected), and only on the
@@ -180,7 +210,7 @@ export interface AgentDefinition {
   description?: string;
   /**
    * Catalogue model id from `ai-connections list` (`models[].id`).
-   * Example on Lunnoa LLMs: `deepseek-ai/DeepSeek-V4-Pro`.
+   * Pass `aiConnection` for the connection that accepts this model.
    */
   model: string;
   instructions: string;
@@ -189,6 +219,12 @@ export interface AgentDefinition {
   connections?: ConnectionDefinition[];
   /** Action and/or workflow tool refs. */
   tools?: AgentToolDefinition[];
+  /**
+   * Who approves the agent's gated tool calls (people, roles, count, expiry).
+   * Which actions are gated is set per tool with `requireApproval`.
+   * Pass `null` to clear it: the person chatting confirms.
+   */
+  toolApprovals?: AgentToolApprovalPolicy | null;
 }
 
 export function defineConnection(
@@ -210,6 +246,77 @@ export function defineAction(
     throw new Error('defineAction requires id (catalogue action id)');
   }
   return { kind: DEFINE_KINDS.action, ...config };
+}
+
+export const REQUEST_APPROVAL_ACTION_ID =
+  'flow-control_action_request-approval';
+
+/**
+ * Inputs of the Request Approval step. Every value may be a `ref.*` mapping.
+ * Approvers see the title, the description, a details table, and for changes
+ * a field / before / after table with changed fields marked.
+ */
+export interface RequestApprovalInput {
+  title: string;
+  /** Explains the request (Markdown). Stored under the key `instructions`. */
+  description?: string;
+  /** Key facts shown as a table: an object, JSON, or "Label: value" lines. */
+  details?: Record<string, unknown> | string;
+  /** The record before the change. Omit for a new record. */
+  before?: Record<string, unknown> | string;
+  /** The record after the change. */
+  after?: Record<string, unknown> | string;
+  /** Display names for fields, e.g. `{ iban: 'IBAN' }`. Nested fields use dot paths. */
+  fieldLabels?: Record<string, string> | string;
+  /** Approvers by workspace user id, email or name. */
+  approverUserIds?: string[] | string;
+  /** Approvers by role id or name. */
+  approverRoleIds?: string[] | string;
+  /** Approvals needed before the workflow continues. Default 1. */
+  requiredCount?: number | string;
+  /** Rejects (and takes the rejected path) after this many hours. */
+  expiryHours?: number | string;
+  /** Who asked: user id, email or name. Default: the person who started the run. */
+  requestedBy?: string;
+  /**
+   * Four-eyes: the requester cannot approve their own request. On unless set
+   * to `false`.
+   */
+  requesterMayNotApprove?: boolean;
+}
+
+/**
+ * Typed `defineAction` for the Request Approval step. Use `paths` on the step
+ * for the Approved / Rejected branches.
+ *
+ * ```ts
+ * const review = defineRequestApproval({
+ *   title: 'SSI change',
+ *   before: ref.step('load_ssi', 'values'),
+ *   after: ref.trigger('newValues'),
+ *   approverRoleIds: ['Operations Lead'],
+ * });
+ * ```
+ */
+export function defineRequestApproval(
+  input: RequestApprovalInput,
+  options: Pick<ActionDefinition, 'name' | 'description'> = {},
+): ActionDefinition {
+  if (!input.title?.trim()) {
+    throw new Error('defineRequestApproval requires a title');
+  }
+  const { description, requesterMayNotApprove, ...rest } = input;
+  return defineAction({
+    id: REQUEST_APPROVAL_ACTION_ID,
+    ...options,
+    input: {
+      ...rest,
+      ...(description !== undefined ? { instructions: description } : {}),
+      ...(requesterMayNotApprove !== undefined
+        ? { requesterMayNotApprove: requesterMayNotApprove ? 'true' : 'false' }
+        : {}),
+    },
+  });
 }
 
 function assertTriggerConfig(config: Omit<TriggerDefinition, 'kind'>): void {
@@ -386,33 +493,60 @@ function assertStepRefs(config: Omit<WorkflowDefinition, 'kind'>): void {
 
 export function defineWorkflow(
   config: Omit<WorkflowDefinition, 'kind'>,
-): WorkflowDefinition {
-  if (!config.slug?.trim()) {
+): WorkflowDefinition;
+export function defineWorkflow(config: WorkflowStepsFileInput): WorkflowStepsFileDefinition;
+export function defineWorkflow(config: WorkflowGraphFileInput): WorkflowGraphFileDefinition;
+export function defineWorkflow(
+  config:
+    | Omit<WorkflowDefinition, 'kind'>
+    | WorkflowStepsFileInput
+    | WorkflowGraphFileInput,
+): WorkflowDefinition | WorkflowStepsFileDefinition | WorkflowGraphFileDefinition {
+  const record = config as { format?: string; nodes?: unknown; steps?: unknown };
+  if (
+    isWorkflowGraphInput(config) ||
+    (Array.isArray(record.nodes) && !Array.isArray(record.steps))
+  ) {
+    return acceptWorkflowGraphFile(config as WorkflowGraphFileInput);
+  }
+  if (isWorkflowStepsFile(config)) {
+    return acceptWorkflowStepsFile(config);
+  }
+  const authored = { ...(config as Omit<WorkflowDefinition, 'kind'> & { $schema?: string }) };
+  delete authored.$schema;
+  if (!authored.slug?.trim()) {
     throw new Error('defineWorkflow requires slug');
   }
-  if (!config.steps?.length) {
+  if (!authored.steps?.length) {
     throw new Error('defineWorkflow requires at least one step');
   }
-  if (config.trigger) {
-    assertTriggerConfig(config.trigger);
+  if (authored.trigger) {
+    assertTriggerConfig(authored.trigger);
   }
-  assertStepRefs(config);
-  return { kind: DEFINE_KINDS.workflow, ...config };
+  assertStepRefs(authored);
+  return { kind: DEFINE_KINDS.workflow, ...authored };
 }
 
+export function defineAgent(config: Omit<AgentDefinition, 'kind'>): AgentDefinition;
+export function defineAgent(config: AgentFileInput): AgentFileDefinition;
 export function defineAgent(
-  config: Omit<AgentDefinition, 'kind'>,
-): AgentDefinition {
-  if (!config.slug?.trim()) {
+  config: Omit<AgentDefinition, 'kind'> | AgentFileInput,
+): AgentDefinition | AgentFileDefinition {
+  if (isAgentFileInput(config)) {
+    return acceptAgentFile(config);
+  }
+  const authored = { ...(config as Omit<AgentDefinition, 'kind'> & { $schema?: string }) };
+  delete authored.$schema;
+  if (!authored.slug?.trim()) {
     throw new Error('defineAgent requires slug');
   }
-  if (!config.model?.trim()) {
+  if (!authored.model?.trim()) {
     throw new Error('defineAgent requires model');
   }
-  if (config.instructions == null) {
+  if (authored.instructions == null) {
     throw new Error('defineAgent requires instructions');
   }
-  return { kind: DEFINE_KINDS.agent, ...config };
+  return { kind: DEFINE_KINDS.agent, ...authored };
 }
 
 export interface EntityTypeDefinition {
@@ -511,6 +645,30 @@ export function resolveTriggerId(trigger: TriggerDefinition): string {
   }
   return id;
 }
+
+export type {
+  AgentFileDefinition,
+  AgentFileInput,
+  AgentFileSettings,
+  AgentToolApprovalPolicy,
+  AgentFileTool,
+  AgentLinkById,
+  AgentLinkBySlug,
+  AgentSlugOrId,
+  ContinueOnFailureSettings,
+  RetrySettings,
+  WorkflowFileDefinition,
+  WorkflowGraphEdge,
+  WorkflowGraphFileDefinition,
+  WorkflowGraphFileInput,
+  WorkflowGraphNode,
+  WorkflowStepFile,
+  WorkflowStepsFileDefinition,
+  WorkflowStepsFileInput,
+  WorkflowTriggerFile,
+  WorkflowUseFile,
+} from './files';
+export { isAgentFileShape } from './files';
 
 export function resolveActionId(action: ActionDefinition): string {
   const id = action.id.trim();

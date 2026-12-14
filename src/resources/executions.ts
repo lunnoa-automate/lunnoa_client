@@ -14,6 +14,10 @@ import {
 } from '../streaming/execution-progress';
 import { serializeListQuery, type ListQueryOptions } from './common';
 import type { WorkflowAppsResource } from './workflow-apps';
+import type {
+  ApprovalDecisionBody,
+  ApprovalDecisionResult,
+} from './approvals';
 
 /** Execution statuses that end an execution. */
 const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
@@ -269,18 +273,8 @@ export class ExecutionsResource {
   async submitApproval(
     executionId: string,
     nodeId: string,
-    body: {
-      decision: 'approved' | 'rejected';
-      comment?: string;
-    },
-  ): Promise<{
-    executionId: string;
-    nodeId: string;
-    approvalId?: string;
-    terminal: boolean;
-    canDecide: boolean;
-    approval: Record<string, unknown>;
-  }> {
+    body: ApprovalDecisionBody,
+  ): Promise<ApprovalDecisionResult> {
     return this.http.post(
       `/api/executions/${executionId}/nodes/${nodeId}/approvals`,
       { body },

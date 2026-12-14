@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { ApprovalInboxItem } from '../resources/approvals';
+import type {
+  ApprovalDecisionBody,
+  ApprovalInboxItem,
+  ApprovalSource,
+} from '../resources/approvals';
 import { useLunnoaClient } from './auth';
 
 export type ApprovalsInboxStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -8,6 +12,11 @@ export type ApprovalsInboxStatus = 'idle' | 'loading' | 'ready' | 'error';
 export interface UseApprovalsInboxOptions {
   /** Inbox filter; defaults to `pending`. */
   status?: 'pending' | 'done' | string;
+  /**
+   * Keep only items from this source: `workflow` steps or `agent_tool` calls.
+   * Filters the loaded page; items without a source count as `workflow`.
+   */
+  source?: ApprovalSource;
   /**
    * Poll interval in ms. Off by default (`0` / `undefined`).
    * A common value for live inboxes is `15_000`.
@@ -22,7 +31,7 @@ export interface UseApprovalsInboxResult {
   refresh: () => Promise<ApprovalInboxItem[]>;
   decide: (
     approvalId: string,
-    body: { decision: 'approved' | 'rejected'; comment?: string },
+    body: ApprovalDecisionBody,
   ) => Promise<void>;
 }
 
@@ -44,6 +53,7 @@ export function useApprovalsInbox(
   const client = useLunnoaClient();
   const inboxStatus = options.status ?? 'pending';
   const pollIntervalMs = options.pollIntervalMs ?? 0;
+  const source = options.source;
 
   const [items, setItems] = useState<ApprovalInboxItem[]>([]);
   const [status, setStatus] = useState<ApprovalsInboxStatus>('idle');
@@ -57,7 +67,10 @@ export function useApprovalsInbox(
       const result = await clientRef.current.approvals.inbox({
         status: inboxStatus,
       });
-      const next = result.items ?? [];
+      const all = result.items ?? [];
+      const next = source
+        ? all.filter((item) => (item.source ?? 'workflow') === source)
+        : all;
       setItems(next);
       setError(null);
       setStatus('ready');
@@ -68,12 +81,12 @@ export function useApprovalsInbox(
       setStatus('error');
       throw next;
     }
-  }, [inboxStatus]);
+  }, [inboxStatus, source]);
 
   const decide = useCallback(
     async (
       approvalId: string,
-      body: { decision: 'approved' | 'rejected'; comment?: string },
+      body: ApprovalDecisionBody,
     ) => {
       await clientRef.current.approvals.decide(approvalId, body);
       await refresh();

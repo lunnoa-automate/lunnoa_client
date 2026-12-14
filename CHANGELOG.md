@@ -1,3 +1,82 @@
+## [3.3.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.2.0...v3.3.0) (2026-12-13)
+
+### Features
+
+* **approvals:** agent tool approvals (CTO-599) ([af181c7](https://github.com/lunnoa-automate/lunnoa_client/commit/af181c7f7265b43cf6715f7c99ed1a551029795b))
+
+## [3.2.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.1.0...v3.2.0) (2026-12-11)
+
+### Features
+
+* **approvals:** request snapshot types, approvals.get and defineRequestApproval ([8c2b25d](https://github.com/lunnoa-automate/lunnoa_client/commit/8c2b25da11d78508f3c61e01a2bd4e5bc7c51fa2))
+
+## [3.1.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.0.0...v3.1.0) (2026-11-13)
+
+### Features
+
+* **agents:** send profile, canvas, skills, drive, and shares on push ([026820c](https://github.com/lunnoa-automate/lunnoa_client/commit/026820c2f926c97576e73c012bd1d16084d23fdd))
+
+## [3.0.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.5.0...v3.0.0) (2026-11-13)
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** agents and workflows use codeSource instead of
+managedByCode in types and upsert payloads.
+
+Co-authored-by: Sasa Kelebuda <sasakelebuda@lunnoalabs.ch>
+
+### Features
+
+* **cli:** pull, push and status for a synced definitions folder ([4a6d2b0](https://github.com/lunnoa-automate/lunnoa_client/commit/4a6d2b00a11deac4082d3b3c3b177a5897038837))
+
+### Bug Fixes
+
+* **cli:** clear a description or model removed from a definition file ([a11f6ef](https://github.com/lunnoa-automate/lunnoa_client/commit/a11f6ef754219d787b2155258edb55ef19103a2c))
+
+## [2.5.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.4.0...v2.5.0) (2026-11-11)
+
+### Features
+
+* **define:** paths on workflow steps for approve/reject and conditional branches ([a22b4b9](https://github.com/lunnoa-automate/lunnoa_client/commit/a22b4b990bfbc3626f280c09912593d747457b4e))
+
+## [2.4.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.3.0...v2.4.0) (2026-11-06)
+
+### Features
+
+* pass trigger inputs and step outputs into steps with ref ([958ce65](https://github.com/lunnoa-automate/lunnoa_client/commit/958ce65da8a06780ae13e50ce3cb24a7fd0c4294))
+
+## [2.3.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.2.0...v2.3.0) (2026-11-06)
+
+### Features
+
+* declare a workflow trigger from defineWorkflow ([566e7c0](https://github.com/lunnoa-automate/lunnoa_client/commit/566e7c0354ff12dd8c82a9b7ce74feaa8ee24096))
+
+## [2.2.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.1.0...v2.2.0) (2026-11-05)
+
+### Features
+
+* run app agent chats in preview mode and list AI connections ([2314d70](https://github.com/lunnoa-automate/lunnoa_client/commit/2314d708089800c527f5d357fef2712da60eaa12))
+
+## [2.1.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v2.0.0...v2.1.0) (2026-11-04)
+
+### Features
+
+* sign custom apps in as Lunnoa users ([3cba81c](https://github.com/lunnoa-automate/lunnoa_client/commit/3cba81cdab7b43e9ec8273b2c4cdf0e824cedee6))
+
+### Bug Fixes
+
+* drop projectId from the executions filter ([12008fa](https://github.com/lunnoa-automate/lunnoa_client/commit/12008fa02cf004c25f25bf50389b927679b4838d))
+
+## [2.0.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v1.5.0...v2.0.0) (2026-11-04)
+
+### ⚠ BREAKING CHANGES
+
+* drop project scoping from the client
+
+### Features
+
+* drop project scoping from the client ([2b319c4](https://github.com/lunnoa-automate/lunnoa_client/commit/2b319c49b4e931370f13bc6bd5dda5ff59f1434b))
+
 ## [2.0.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v1.5.0...v2.0.0) (2026-11-04)
 
 ### ⚠ BREAKING CHANGES

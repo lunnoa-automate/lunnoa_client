@@ -20,7 +20,7 @@ export type AgentToolApprovalKind = (typeof TOOL_APPROVAL_KINDS)[number];
 
 /**
  * Approval cases for the agent's own tool calls. A gated call does not run:
- * it opens an approval case in the Approvals inbox, runs once with the same
+ * it opens an approval request in the Requests inbox, runs once with the same
  * parameters when approved, and the result is posted back to the chat.
  */
 export interface AgentToolApprovalPolicy {

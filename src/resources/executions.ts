@@ -14,10 +14,6 @@ import {
 } from '../streaming/execution-progress';
 import { serializeListQuery, type ListQueryOptions } from './common';
 import type { WorkflowAppsResource } from './workflow-apps';
-import type {
-  ApprovalDecisionBody,
-  ApprovalDecisionResult,
-} from './approvals';
 
 /** Execution statuses that end an execution. */
 const TERMINAL_STATUSES: ReadonlySet<string> = new Set([
@@ -253,22 +249,6 @@ export class ExecutionsResource {
   async continueNode(executionId: string, nodeId: string): Promise<void> {
     await this.http.post<unknown>(
       `/api/executions/${executionId}/nodes/${nodeId}/continue`,
-    );
-  }
-
-  /**
-   * Submit an approve/reject decision for a Request Approval node.
-   * Uses the authenticated Approvals API .
-   * Partial approvals keep the execution paused; terminal decisions resume it.
-   */
-  async submitApproval(
-    executionId: string,
-    nodeId: string,
-    body: ApprovalDecisionBody,
-  ): Promise<ApprovalDecisionResult> {
-    return this.http.post(
-      `/api/executions/${executionId}/nodes/${nodeId}/approvals`,
-      { body },
     );
   }
 

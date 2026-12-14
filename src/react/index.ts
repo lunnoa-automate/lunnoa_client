@@ -27,13 +27,6 @@ export {
 } from './use-agent-chat';
 
 export {
-  useApprovalsInbox,
-  type ApprovalsInboxStatus,
-  type UseApprovalsInboxOptions,
-  type UseApprovalsInboxResult,
-} from './use-approvals-inbox';
-
-export {
   useRequest,
   useRequests,
   type RequestsStatus,

@@ -5,7 +5,7 @@ import { createElement, type ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createBrowserClient, createMemoryTokenStore } from '../src';
-import { LunnoaAuthProvider, useApprovalsInbox, useToolApprovals } from '../src/react';
+import { LunnoaAuthProvider, useRequests, useToolApprovals } from '../src/react';
 import { FAKE_JWT } from './fixtures';
 
 function setup(handler: (url: string) => Response) {
@@ -36,21 +36,22 @@ const messages = [
         toolCallId: 'call-1',
         state: 'output-available',
         input: { to: 'ops@bank.example' },
-        output: { status: 'pending_approval', approvalId: 'ap-1' },
+        output: { status: 'pending_approval', requestId: 'ap-1' },
       },
     ],
   },
 ] as unknown as UIMessage[];
 
 describe('useToolApprovals', () => {
-  it('polls an open case until the approved tool has run, then stops', async () => {
+  it('polls an open request until the approved tool has run, then stops', async () => {
     let gets = 0;
     const { fetchImpl, wrapper } = setup((url) => {
-      expect(url).toContain('/api/approvals/ap-1');
+      expect(url).toContain('/api/requests/ap-1');
       gets += 1;
       const executed = gets >= 2;
       return Response.json({
-        approvalId: 'ap-1',
+        requestId: 'ap-1',
+        type: 'approval',
         executionId: null,
         nodeId: 'tool:call-1',
         title: 'Send email',
@@ -79,18 +80,18 @@ describe('useToolApprovals', () => {
   });
 });
 
-describe('useApprovalsInbox source filter', () => {
-  it('keeps only agent tool approvals', async () => {
+describe('useRequests source filter', () => {
+  it('keeps only agent tool requests', async () => {
     const { wrapper } = setup(() =>
       Response.json({
         items: [
-          { approvalId: 'wf', executionId: 'ex', nodeId: 'n', title: 'Step', status: 'pending' },
-          { approvalId: 'tool', executionId: null, nodeId: 'tool:c', title: 'Tool', status: 'pending', source: 'agent_tool' },
+          { requestId: 'wf', type: 'approval', executionId: 'ex', nodeId: 'n', title: 'Step', status: 'pending', source: 'workflow' },
+          { requestId: 'tool', type: 'approval', executionId: null, nodeId: 'tool:c', title: 'Tool', status: 'pending', source: 'agent_tool' },
         ],
       }),
     );
-    const { result } = renderHook(() => useApprovalsInbox({ source: 'agent_tool' }), { wrapper });
+    const { result } = renderHook(() => useRequests({ source: 'agent_tool' }), { wrapper });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(result.current.items.map((i) => i.approvalId)).toEqual(['tool']);
+    expect(result.current.items.map((i) => i.requestId)).toEqual(['tool']);
   });
 });

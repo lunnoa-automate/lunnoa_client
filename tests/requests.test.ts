@@ -18,7 +18,7 @@ describe('requests resource', () => {
   it('reads the inbox from the requests route', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       expect(String(input)).toBe('https://lunnoa.example/api/requests/inbox?status=pending');
-      return json({ items: [{ approvalId: 'rq-1', type: 'input' }] });
+      return json({ items: [{ requestId: 'rq-1', type: 'input' }] });
     });
     const page = await requestsWith(fetchMock).inbox();
     expect(page.items[0].type).toBe('input');
@@ -43,10 +43,39 @@ describe('requests resource', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it('get reads one request with its approval snapshot', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      expect(String(input)).toBe('https://lunnoa.example/api/requests/ap-1');
+      return json({
+        requestId: 'ap-1',
+        type: 'approval',
+        request: { v: 1, requestedAt: '2026-12-11T09:14:00.000Z', description: 'IBAN change' },
+      });
+    });
+    const item = await requestsWith(fetchMock).get('ap-1');
+    expect(item.request?.description).toBe('IBAN change');
+  });
+
+  it('answers an approval by id with a decision', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://lunnoa.example/api/requests/ap-1/respond');
+      expect(JSON.parse(String(init?.body))).toEqual({
+        decision: 'rejected',
+        comment: 'IBAN does not match',
+      });
+      return json({ terminal: true, canDecide: false, executionId: 'ex', nodeId: 'n', approval: {} });
+    });
+    const result = await requestsWith(fetchMock).respond('ap-1', {
+      decision: 'rejected',
+      comment: 'IBAN does not match',
+    });
+    expect(result).toMatchObject({ terminal: true });
+  });
+
   it('waits until an input request is submitted', async () => {
     const statuses = ['pending', 'submitted'];
     const fetchMock = vi.fn(async () =>
-      json({ approvalId: 'rq-1', status: statuses.shift(), response: { iban: 'CH93' } }),
+      json({ requestId: 'rq-1', status: statuses.shift(), response: { iban: 'CH93' } }),
     );
     const item = await requestsWith(fetchMock).waitForResponse('rq-1', { intervalMs: 250 });
     expect(item.status).toBe('submitted');

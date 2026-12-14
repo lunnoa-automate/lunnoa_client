@@ -13,20 +13,13 @@ export interface ContinueOnFailureSettings {
   enabled: boolean;
 }
 
-/** Tool kinds an approval policy can gate. Reads never need approval. */
-export const TOOL_APPROVAL_KINDS = ['write', 'send', 'delete'] as const;
-
-export type AgentToolApprovalKind = (typeof TOOL_APPROVAL_KINDS)[number];
-
 /**
- * Approval cases for the agent's own tool calls. A gated call does not run:
+ * Who approves the agent's gated tool calls. Which actions are gated is set
+ * per action with `requireApproval` on the tool. A gated call does not run:
  * it opens an approval case in the Approvals inbox, runs once with the same
  * parameters when approved, and the result is posted back to the chat.
  */
 export interface AgentToolApprovalPolicy {
-  enabled?: boolean;
-  /** Kinds that need approval. Default: write, send and delete. */
-  kinds?: AgentToolApprovalKind[];
   /** Approvers by user id. With no users and no roles, the person chatting confirms the call. */
   userIds?: string[];
   /** Approvers by role id. */
@@ -66,7 +59,7 @@ export interface AgentFileSettings {
   memoryRetentionDays?: number;
   enablePlanning?: boolean;
   requirePlanApproval?: boolean;
-  /** Null (or absent) means no tool approvals. */
+  /** Who approves gated tool calls. Null (or absent): the person chatting confirms. */
   toolApprovalPolicy?: AgentToolApprovalPolicy | null;
   enableToolResultOffload?: boolean;
   toolResultOffloadThresholdBytes?: number;
@@ -125,6 +118,8 @@ export interface AgentFileTool {
   name: string;
   description?: string;
   input: Record<string, unknown>;
+  /** Calling this action opens an approval case first. Default false: it runs directly. */
+  requireApproval?: boolean;
 }
 
 export interface AgentLinkBySlug {

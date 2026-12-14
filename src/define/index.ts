@@ -66,6 +66,11 @@ export interface ActionDefinition {
   input?: Record<string, unknown>;
   name?: string;
   description?: string;
+  /**
+   * Agent tools only: calling this action opens an approval case first and
+   * runs once approved. Default false: the action runs directly.
+   */
+  requireApproval?: boolean;
 }
 
 /** One field on a Manually Run trigger. Stored as `customInputConfig`. */
@@ -215,8 +220,9 @@ export interface AgentDefinition {
   /** Action and/or workflow tool refs. */
   tools?: AgentToolDefinition[];
   /**
-   * Approval cases for the agent's write, send and delete tool calls.
-   * `enabled` defaults to true when this is set. Pass `null` to turn approvals off.
+   * Who approves the agent's gated tool calls (people, roles, count, expiry).
+   * Which actions are gated is set per tool with `requireApproval`.
+   * Pass `null` to clear it: the person chatting confirms.
    */
   toolApprovals?: AgentToolApprovalPolicy | null;
 }
@@ -644,7 +650,6 @@ export type {
   AgentFileDefinition,
   AgentFileInput,
   AgentFileSettings,
-  AgentToolApprovalKind,
   AgentToolApprovalPolicy,
   AgentFileTool,
   AgentLinkById,
@@ -663,7 +668,7 @@ export type {
   WorkflowTriggerFile,
   WorkflowUseFile,
 } from './files';
-export { isAgentFileShape, TOOL_APPROVAL_KINDS } from './files';
+export { isAgentFileShape } from './files';
 
 export function resolveActionId(action: ActionDefinition): string {
   const id = action.id.trim();

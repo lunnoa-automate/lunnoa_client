@@ -7499,6 +7499,10 @@
             "type": "object",
             "description": "Pre-filled tool config (fields left empty are filled by the model).",
             "additionalProperties": true
+          },
+          "requireApproval": {
+            "type": "boolean",
+            "description": "Calling this action opens an approval case first and runs once approved. Default false: the action runs directly."
           }
         },
         "required": [
@@ -7644,7 +7648,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls. Null turns it off.",
+            "description": "CTO-599: who approves gated tool calls: `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Which actions are gated is set per tool with `requireApproval`. Null clears it.",
             "nullable": true
           },
           "enableToolResultOffload": {
@@ -8244,7 +8248,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
+            "description": "CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
             "nullable": true
           },
           "longHorizonMaxSteps": {
@@ -8873,7 +8877,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
+            "description": "CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
             "nullable": true
           },
           "longHorizonMaxSteps": {

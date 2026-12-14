@@ -2577,6 +2577,8 @@ export interface components {
             input?: {
                 [key: string]: unknown;
             };
+            /** @description Calling this action opens an approval case first and runs once approved. Default false: the action runs directly. */
+            requireApproval?: boolean;
         };
         UpsertAgentSettingsDto: {
             /** @description Model temperature. */
@@ -2630,7 +2632,7 @@ export interface components {
             enablePlanning?: boolean;
             /** @description Gate heavy tools until the user approves a runtime plan. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls. Null turns it off. */
+            /** @description CTO-599: who approves gated tool calls: `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Which actions are gated is set per tool with `requireApproval`. Null clears it. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Offload oversized tool results. */
             enableToolResultOffload?: boolean;
@@ -2900,7 +2902,7 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            /** @description CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;
@@ -3173,7 +3175,7 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            /** @description CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;

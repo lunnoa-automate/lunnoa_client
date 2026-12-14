@@ -26,6 +26,8 @@ export interface UpsertAgentToolInput {
   name?: string;
   description?: string;
   input?: Record<string, unknown>;
+  /** Calling this action opens an approval case first. Default false. */
+  requireApproval?: boolean;
 }
 
 export interface UpsertAgentBySlugInput {
@@ -141,6 +143,7 @@ export function agentDefinitionToUpsert(
         name: unwrapped.name,
         description: unwrapped.description,
         input: unwrapped.input,
+        ...(unwrapped.requireApproval ? { requireApproval: true } : {}),
       });
     }
   }
@@ -160,10 +163,7 @@ export function agentDefinitionToUpsert(
     ...(authored.toolApprovals !== undefined
       ? {
           settings: {
-            toolApprovalPolicy:
-              authored.toolApprovals === null
-                ? null
-                : { enabled: true, ...authored.toolApprovals },
+            toolApprovalPolicy: authored.toolApprovals,
           },
         }
       : {}),
@@ -199,6 +199,7 @@ function fileAgentToUpsert(
       name: tool.name,
       description: tool.description,
       input: tool.input,
+      ...(tool.requireApproval ? { requireApproval: true } : {}),
     });
   }
   return {

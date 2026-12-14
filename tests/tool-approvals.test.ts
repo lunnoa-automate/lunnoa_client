@@ -2,7 +2,7 @@ import type { UIMessage } from 'ai';
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpClient } from '../src/core/http';
-import { defineAgent } from '../src/define';
+import { defineAction, defineAgent } from '../src/define';
 import { agentDefinitionToUpsert } from '../src/resources/agents';
 import {
   ApprovalsResource,
@@ -155,41 +155,70 @@ describe('getToolApprovalRequests', () => {
   });
 });
 
-describe('agent toolApprovalPolicy', () => {
-  it('defineAgent toolApprovals becomes settings.toolApprovalPolicy, enabled by default', () => {
+describe('agent tool approvals', () => {
+  it('defineAgent toolApprovals becomes settings.toolApprovalPolicy as given', () => {
     const upsert = agentDefinitionToUpsert(
       defineAgent({
         slug: 'ssi',
         model: 'gpt-x',
         instructions: 'Manage SSIs',
-        toolApprovals: { kinds: ['send', 'delete'], roleIds: ['ops-lead'] },
+        toolApprovals: { roleIds: ['ops-lead'], requiredCount: 2 },
       }),
     );
     expect(upsert.settings).toEqual({
-      toolApprovalPolicy: { enabled: true, kinds: ['send', 'delete'], roleIds: ['ops-lead'] },
+      toolApprovalPolicy: { roleIds: ['ops-lead'], requiredCount: 2 },
     });
   });
 
-  it('null turns approvals off; absent leaves them unchanged', () => {
-    const off = agentDefinitionToUpsert(
+  it('null clears the approvers; absent leaves them unchanged', () => {
+    const cleared = agentDefinitionToUpsert(
       defineAgent({ slug: 'a', model: 'm', instructions: 'i', toolApprovals: null }),
     );
-    expect(off.settings).toEqual({ toolApprovalPolicy: null });
+    expect(cleared.settings).toEqual({ toolApprovalPolicy: null });
     const untouched = agentDefinitionToUpsert(
       defineAgent({ slug: 'a', model: 'm', instructions: 'i' }),
     );
     expect(untouched.settings).toBeUndefined();
   });
 
-  it('agent files pass toolApprovalPolicy through as settings', () => {
+  it('defineAction requireApproval is sent on that tool only', () => {
     const upsert = agentDefinitionToUpsert(
       defineAgent({
         slug: 'ssi',
-        name: 'SSI agent',
+        model: 'gpt-x',
         instructions: 'Manage SSIs',
-        settings: { toolApprovalPolicy: { enabled: true, requiredCount: 2 } },
-      } as never),
+        tools: [
+          defineAction({ id: 'gmail_action_send-email', requireApproval: true }),
+          defineAction({ id: 'gmail_action_search-emails' }),
+        ],
+      }),
     );
-    expect(upsert.settings?.toolApprovalPolicy).toEqual({ enabled: true, requiredCount: 2 });
+    expect(upsert.tools?.[0]).toMatchObject({
+      actionId: 'gmail_action_send-email',
+      requireApproval: true,
+    });
+    expect(upsert.tools?.[1]).not.toHaveProperty('requireApproval');
+  });
+
+  it('agent files pass tool requireApproval and toolApprovalPolicy through', () => {
+    const upsert = agentDefinitionToUpsert({
+      slug: 'ssi',
+      name: 'SSI agent',
+      instructions: 'Manage SSIs',
+      tools: [
+        {
+          key: 'send',
+          id: 'gmail_action_send-email',
+          name: 'Send',
+          input: {},
+          requireApproval: true,
+        },
+        { key: 'search', id: 'gmail_action_search-emails', name: 'Search', input: {} },
+      ],
+      settings: { toolApprovalPolicy: { requiredCount: 2 } },
+    } as never);
+    expect(upsert.settings?.toolApprovalPolicy).toEqual({ requiredCount: 2 });
+    expect(upsert.tools?.[0]).toMatchObject({ key: 'send', requireApproval: true });
+    expect(upsert.tools?.[1]).not.toHaveProperty('requireApproval');
   });
 });

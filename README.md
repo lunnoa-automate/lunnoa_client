@@ -200,17 +200,22 @@ Do not use `submitInput` for Request Approval nodes; that path is for generic `N
 
 ### Agent tool approvals
 
-An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a case in the same Approvals inbox (`source: 'agent_tool'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
+An agent can require approval before individual actions run. Each action is allowed by default; set `requireApproval: true` on the ones that need a person to confirm. A gated call does not run: it opens a case in the same Approvals inbox (`source: 'agent_tool'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
 
 ```typescript
-// Turn it on when you deploy the agent (`enabled` defaults to true here):
+// Mark the actions that need approval, and say who approves them:
 defineAgent({
   slug: 'ssi-agent',
   model,
   instructions,
-  toolApprovals: { kinds: ['send', 'delete'], roleIds: [opsLeadRoleId], requiredCount: 2 },
+  tools: [
+    defineAction({ id: 'gmail_action_send-email', requireApproval: true }),
+    defineAction({ id: 'gmail_action_search-emails' }), // runs directly
+  ],
+  toolApprovals: { roleIds: [opsLeadRoleId], requiredCount: 2 },
 });
-// Agent JSON files use settings.toolApprovalPolicy with the same fields.
+// Agent JSON files use `requireApproval` on each tool and
+// settings.toolApprovalPolicy for the approvers.
 
 // Only agent cases, across every page:
 for await (const item of lunnoa.approvals.iterateInbox()) {

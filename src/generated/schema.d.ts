@@ -1057,7 +1057,7 @@ export interface paths {
         };
         /**
          * Get execution by ID
-         * @description Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from. Request the pendingInput expansion to receive the field schemas for steps currently waiting for user input.
+         * @description Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from.
          */
         get: operations["ExecutionsController_findOne"];
         put?: never;
@@ -1077,7 +1077,7 @@ export interface paths {
         };
         /**
          * Stream execution updates (SSE)
-         * @description Server-Sent Events stream for real-time execution updates. Emits `execution.progress` snapshots (status + executionPath + pendingInput) as steps change, `loop.progress` while For Each / Repeat loops run, `execution.finished` on terminal status, and periodic heartbeats. Use fetch with Authorization header (EventSource cannot send Bearer tokens). Ideal for custom timeline / progress UIs.
+         * @description Server-Sent Events stream for real-time execution updates. Emits `execution.progress` snapshots (status + executionPath) as steps change, `loop.progress` while For Each / Repeat loops run, `execution.finished` on terminal status, and periodic heartbeats. Use fetch with Authorization header (EventSource cannot send Bearer tokens). Ideal for custom timeline / progress UIs.
          */
         get: operations["ExecutionsController_streamExecution"];
         put?: never;
@@ -1328,26 +1328,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/webhooks/executions/{executionId}/nodes/{nodeId}/input": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Submit input to a workflow execution step
-         * @description Unauthenticated endpoint implementing the pause-for-user-input pattern: it resumes an execution paused in the NEEDS_INPUT status by submitting values for the node that is waiting. Identify the waiting node and its field schema via GET /executions/{executionId}?expansion=pendingInput,executionPath (steps with status NEEDS_INPUT, or the pendingInput array). Required fields from the schema must be present; missing required values return 400. The endpoint acknowledges receipt immediately and the execution resumes asynchronously.
-         */
-        post: operations["WebhookController_executionStepEventPOST"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/object-types": {
         parameters: {
             query?: never;
@@ -1582,6 +1562,26 @@ export interface paths {
         get: operations["ObjectsController_getImportTemplate"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a waiting workflow step
+         * @description Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.
+         */
+        post: operations["ExecutionsController_continueNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3916,35 +3916,6 @@ export interface components {
             /** @description How many approvals are required before the workflow continues */
             approvalsRequired?: number;
         };
-        PendingInputFieldDto: {
-            /** @description Field ID used as the key when submitting input */
-            id: string;
-            /** @description Human-readable field label */
-            label: string;
-            /** @description Field input type from the workflow builder (e.g. text, number, select) */
-            inputType: string;
-            /** @description Whether the field must be provided to resume */
-            required: boolean;
-            /** @description Optional helper text for the field */
-            description?: string;
-            /** @description Selectable options when the field is a select-like input */
-            options?: {
-                label?: string;
-                value?: string;
-            }[];
-        };
-        PendingInputDto: {
-            /** @description ID of the waiting workflow node */
-            nodeId: string;
-            /** @description Human-friendly node name */
-            label: string;
-            /** @description Action ID of the waiting node, when it is an action step */
-            actionId?: string;
-            /** @description Optional instructions configured on the waiting node */
-            instructions?: string;
-            /** @description Fields the custom UI should collect. Submit values keyed by field `id` to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. */
-            fields: components["schemas"]["PendingInputFieldDto"][];
-        };
         ExecutionActorDto: {
             /** @description User id */
             id: string;
@@ -4013,8 +3984,6 @@ export interface components {
             workflow?: components["schemas"]["ExecutionWorkflowSummaryDto"];
             /** @description Business-readable, ordered representation of the executed (or queued) steps, derived from the raw node and edge state: step labels, per-step status (including NEEDS_INPUT for steps paused awaiting user input), start and end timings, and loop iteration metadata. Custom UIs render execution progress from this field. Included when `expansion=executionPath` is requested. Only returned by GET /executions/{executionId}. */
             executionPath?: components["schemas"]["ExecutionPathStepDto"][];
-            /** @description Field schemas for steps currently paused in NEEDS_INPUT. Each entry includes the waiting nodeId, label, optional instructions, and the fields to collect. Submit values keyed by field id to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. Included when `expansion=pendingInput` is requested. Only returned by GET /executions/{executionId}. Null when no step is waiting for input. */
-            pendingInput?: components["schemas"]["PendingInputDto"][] | null;
             /**
              * @description How the execution was started. `WORKFLOW` for graph runs; `SDK` for ad-hoc single-action runs from the Public API / client SDK. Included when `expansion=source` is requested.
              * @enum {string}
@@ -6339,7 +6308,7 @@ export interface operations {
     ExecutionsController_findOne: {
         parameters: {
             query?: {
-                /** @description Comma-separated fields to expand. Available: createdAt, updatedAt, startedAt, stoppedAt, executionNumber, nodes, edges, status, statusMessage, continueExecutionAt, workflow, project, workspace, output, orientation, executionVariables, executionPath, pendingInput, source, name. executionPath is the derived, ordered list of executed (or queued) steps with labels, per-step status, timings, and loop iteration metadata. pendingInput is the field schema for steps paused in NEEDS_INPUT. Example: expansion=status,executionPath,pendingInput,source */
+                /** @description Comma-separated fields to expand. Available: createdAt, updatedAt, startedAt, stoppedAt, executionNumber, nodes, edges, status, statusMessage, continueExecutionAt, workflow, project, workspace, output, orientation, executionVariables, executionPath, source, name. executionPath is the derived, ordered list of executed (or queued) steps with labels, per-step status, timings, and loop iteration metadata. Example: expansion=status,executionPath,source */
                 expansion?: string;
             };
             header?: never;
@@ -6785,37 +6754,6 @@ export interface operations {
             };
         };
     };
-    WebhookController_executionStepEventPOST: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                executionId: string;
-                nodeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description Acknowledgement that the input was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
     ObjectTypesController_findAll: {
         parameters: {
             query?: {
@@ -7249,6 +7187,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportTemplateResponseDto"];
+                };
+            };
+        };
+    };
+    ExecutionsController_continueNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                executionId: string;
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledgement; poll the execution to track progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
                 };
             };
         };

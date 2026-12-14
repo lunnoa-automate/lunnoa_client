@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  defineRequest,
   defineAction,
   defineAgent,
   defineAiConnection,
@@ -118,7 +119,7 @@ describe('define* factories', () => {
 
   it('defineWorkflow accepts paths and checks their shape', () => {
     const http = defineAction({ id: 'http_action_send-request' });
-    const approval = defineAction({ id: 'flow-control_action_request-approval' });
+    const approval = defineRequest.approval({ title: 'Review' });
     const split = defineAction({ id: 'flow-control_action_conditional-paths' });
 
     const wf = defineWorkflow({

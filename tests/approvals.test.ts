@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { HttpClient } from '../src/core/http';
-import { defineRequestApproval } from '../src/define';
 import { ApprovalsResource } from '../src/resources/approvals';
 import { FAKE_API_KEY } from './fixtures';
 
@@ -41,38 +40,5 @@ describe('approvals', () => {
       comment: 'IBAN does not match',
     });
     expect(result.terminal).toBe(true);
-  });
-});
-
-describe('defineRequestApproval', () => {
-  it('maps typed inputs to the step input keys', () => {
-    const action = defineRequestApproval({
-      title: 'SSI change',
-      description: 'Beneficiary bank changed.',
-      before: { iban: 'CH01' },
-      after: { iban: 'CH02' },
-      fieldLabels: { iban: 'IBAN' },
-      approverRoleIds: ['Operations Lead'],
-      requesterMayNotApprove: false,
-    });
-    expect(action.id).toBe('flow-control_action_request-approval');
-    expect(action.input).toEqual({
-      title: 'SSI change',
-      instructions: 'Beneficiary bank changed.',
-      before: { iban: 'CH01' },
-      after: { iban: 'CH02' },
-      fieldLabels: { iban: 'IBAN' },
-      approverRoleIds: ['Operations Lead'],
-      requesterMayNotApprove: 'false',
-    });
-  });
-
-  it('leaves four-eyes to the step default when not set', () => {
-    const action = defineRequestApproval({ title: 'Send newsletter?' });
-    expect(action.input).toEqual({ title: 'Send newsletter?' });
-  });
-
-  it('requires a title', () => {
-    expect(() => defineRequestApproval({ title: ' ' })).toThrow(/title/);
   });
 });

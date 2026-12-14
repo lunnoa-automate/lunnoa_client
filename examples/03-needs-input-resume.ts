@@ -1,5 +1,5 @@
 /**
- * Resume a NEEDS_INPUT execution from a custom form.
+ * Resume a NEEDS_INPUT execution by answering its Request step (input or approval).
  *
  * A workflow can pause and wait for human input (the pause-for-user-input
  * pattern). A custom UI renders a form for the waiting step and submits the
@@ -34,14 +34,25 @@ async function main() {
   }
   console.log(`Step "${waitingStep.label}" (node ${waitingStep.nodeId}) needs input.`);
 
-  // 3. Submit the values your form collected, keyed by field ID.
-  await lunnoa.executions.submitInput(executionId, waitingStep.nodeId, {
-    approved: true,
-    comment: 'Looks good — release the payment.',
-  });
-  console.log('Input submitted; execution resumes asynchronously.');
+  // 3. Read the request of that step: its type and, for input, its fields.
+  const request = await lunnoa.requests.forNode(executionId, waitingStep.nodeId);
 
-  // 4. Wait for the run to complete.
+  // 4. Answer it. An input request takes values keyed by field id; an
+  //    approval takes a decision.
+  if (request.type === 'input') {
+    const values = Object.fromEntries(
+      (request.fields ?? []).map((field) => [field.id, 'example']),
+    );
+    await lunnoa.requests.respondForNode(executionId, waitingStep.nodeId, { values });
+  } else {
+    await lunnoa.requests.respondForNode(executionId, waitingStep.nodeId, {
+      decision: 'approved',
+      comment: 'Looks good, release the payment.',
+    });
+  }
+  console.log('Response sent; execution resumes asynchronously.');
+
+  // 5. Wait for the run to complete.
   const finished = await lunnoa.executions.waitUntilFinished(executionId);
   console.log('Final status:', finished.status);
 }

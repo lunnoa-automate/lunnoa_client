@@ -79,7 +79,6 @@ export interface ExecutionProgress {
   startedAt?: string;
   stoppedAt?: string | null;
   steps: ExecutionProgressStep[];
-  pendingInput?: unknown;
   output?: unknown;
   /** Index of the first non-terminal step, or -1 when all done / unknown. */
   activeStepIndex: number;
@@ -137,7 +136,6 @@ export class ExecutionsResource {
         'status',
         'statusMessage',
         'executionPath',
-        'pendingInput',
         'source',
         'name',
         'startedAt',
@@ -246,28 +244,21 @@ export class ExecutionsResource {
   }
 
   /**
-   * Resumes an execution paused in `NEEDS_INPUT` by submitting values for the
-   * waiting node. Identify the waiting node and its field schema via
-   * `expansion: ['pendingInput', 'executionPath']` (prefer `pendingInput` for
-   * the form contract; `executionPath` steps with status `NEEDS_INPUT` also
-   * carry the `nodeId`). Required fields from the schema must be present.
-   * The server acknowledges immediately and resumes asynchronously — follow
-   * up with {@link waitUntilFinished}.
+   * Manually continues a Wait / Schedule step (status `SCHEDULED`) or
+   * force-continues a Merge Paths step (status `WAITING`). Requests are not
+   * continued here: use `requests.respondForNode`. Authenticated; the server
+   * acknowledges immediately and resumes asynchronously. Follow up with
+   * {@link waitUntilFinished}.
    */
-  async submitInput(
-    executionId: string,
-    nodeId: string,
-    values: Record<string, unknown>,
-  ): Promise<void> {
+  async continueNode(executionId: string, nodeId: string): Promise<void> {
     await this.http.post<unknown>(
-      `/api/webhooks/executions/${executionId}/nodes/${nodeId}/input`,
-      { body: values },
+      `/api/executions/${executionId}/nodes/${nodeId}/continue`,
     );
   }
 
   /**
    * Submit an approve/reject decision for a Request Approval node.
-   * Uses the authenticated Approvals API (not the public input webhook).
+   * Uses the authenticated Approvals API .
    * Partial approvals keep the execution paused; terminal decisions resume it.
    */
   async submitApproval(
@@ -293,7 +284,6 @@ export class ExecutionsResource {
       startedAt: execution.startedAt,
       stoppedAt: execution.stoppedAt ?? null,
       steps,
-      pendingInput: (execution as { pendingInput?: unknown }).pendingInput,
       output: execution.output,
       activeStepIndex: findActiveStepIndex(steps),
     };
@@ -312,7 +302,6 @@ export class ExecutionsResource {
       startedAt: payload.startedAt,
       stoppedAt: payload.stoppedAt,
       steps,
-      pendingInput: payload.pendingInput,
       output: payload.output,
       activeStepIndex: findActiveStepIndex(steps),
     };

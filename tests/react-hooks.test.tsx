@@ -11,9 +11,10 @@ import {
 import {
   LunnoaAuthProvider,
   useApprovalsInbox,
+  useRequest,
+  useRequests,
   useEntityList,
   useExecutionProgress,
-  useNeedsInput,
 } from '../src/react';
 import { FAKE_JWT } from './fixtures';
 
@@ -172,88 +173,6 @@ describe('useExecutionProgress', () => {
   });
 });
 
-describe('useNeedsInput', () => {
-  it('derives waiting step and submits input', async () => {
-    const fetchImpl = withMe(async (url, init) => {
-      if (url.includes('/input') && init?.method === 'POST') {
-        return Response.json({ ok: true });
-      }
-      throw new Error(`Unexpected fetch ${url}`);
-    });
-
-    const client = seededClient(fetchImpl);
-
-    const progress: ExecutionProgress = {
-      executionId: 'ex-3',
-      status: 'NEEDS_INPUT',
-      steps: [
-        {
-          nodeId: 'wait-1',
-          label: 'Approve',
-          appId: 'core',
-          status: 'NEEDS_INPUT',
-        },
-      ],
-      pendingInput: [
-        {
-          nodeId: 'wait-1',
-          label: 'Approve',
-          fields: [
-            {
-              id: 'comment',
-              label: 'Comment',
-              inputType: 'text',
-              required: false,
-            },
-          ],
-        },
-      ],
-      activeStepIndex: 0,
-    };
-
-    const onSubmitted = vi.fn();
-    const { result } = renderHook(
-      () => useNeedsInput(progress, { onSubmitted }),
-      { wrapper: wrapperFor(client) },
-    );
-
-    expect(result.current.waiting).toBe(true);
-    expect(result.current.nodeId).toBe('wait-1');
-    expect(result.current.pendingInput?.fields[0]?.id).toBe('comment');
-
-    await act(async () => {
-      await result.current.submitInput({ comment: 'Looks good' });
-    });
-
-    expect(onSubmitted).toHaveBeenCalledOnce();
-    const inputCall = fetchImpl.mock.calls.find(([url]) =>
-      String(url).includes('/input'),
-    );
-    expect(inputCall).toBeTruthy();
-    expect(String(inputCall![0])).toContain(
-      '/api/webhooks/executions/ex-3/nodes/wait-1/input',
-    );
-  });
-
-  it('handles null source gracefully', async () => {
-    const client = seededClient(
-      withMe(() => {
-        throw new Error('unexpected');
-      }),
-    );
-
-    const { result } = renderHook(() => useNeedsInput(null), {
-      wrapper: wrapperFor(client),
-    });
-
-    expect(result.current.waiting).toBe(false);
-    expect(result.current.pendingInput).toBeNull();
-    await expect(result.current.submitInput({})).rejects.toThrow(
-      /waiting for input/,
-    );
-  });
-});
-
 describe('useApprovalsInbox', () => {
   it('loads inbox and refreshes after decide', async () => {
     let inboxCalls = 0;
@@ -306,6 +225,73 @@ describe('useApprovalsInbox', () => {
     await waitFor(() => {
       expect(result.current.items).toHaveLength(0);
     });
+  });
+});
+
+describe('useRequests', () => {
+  it('loads both types, filters by type and answers an input request', async () => {
+    let calls = 0;
+    const fetchImpl = withMe(async (url, init) => {
+      if (url.includes('/api/requests/inbox')) {
+        calls += 1;
+        return Response.json({
+          items:
+            calls === 1
+              ? [
+                  { approvalId: 'rq-1', type: 'input', title: 'Form', status: 'pending' },
+                  { approvalId: 'rq-2', title: 'Old approval', status: 'pending' },
+                ]
+              : [],
+        });
+      }
+      if (url.endsWith('/api/requests/rq-1/respond') && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ values: { iban: 'CH93' } });
+        return Response.json({});
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    const client = seededClient(fetchImpl);
+    const { result } = renderHook(() => useRequests({ type: 'input' }), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.items.map((item) => item.approvalId)).toEqual(['rq-1']);
+
+    await act(async () => {
+      await result.current.respond('rq-1', { values: { iban: 'CH93' } });
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(0));
+  });
+});
+
+describe('useRequest', () => {
+  it('does nothing without a step and answers the step once given', async () => {
+    const fetchImpl = withMe(async (url, init) => {
+      if (url.endsWith('/api/executions/ex-1/nodes/n1/requests')) {
+        if (init?.method === 'POST') return Response.json({});
+        return Response.json({
+          approvalId: 'rq-1',
+          type: 'input',
+          canRespond: true,
+          fields: [{ id: 'iban', label: 'IBAN', inputType: 'text', required: true }],
+        });
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    const client = seededClient(fetchImpl);
+
+    const idle = renderHook(() => useRequest(null, null), { wrapper: wrapperFor(client) });
+    expect(idle.result.current.request).toBeNull();
+    await expect(idle.result.current.respond({ values: {} })).rejects.toThrow(/waiting/);
+
+    const { result } = renderHook(() => useRequest('ex-1', 'n1'), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.request?.fields).toHaveLength(1));
+    await act(async () => {
+      await result.current.respond({ values: { iban: 'CH93' } });
+    });
+    expect(result.current.status).toBe('ready');
   });
 });
 

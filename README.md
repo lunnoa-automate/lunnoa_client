@@ -65,9 +65,9 @@ import {
   useLunnoaAuth,
   useLunnoaClient,
   useExecutionProgress,
-  useNeedsInput,
   useAgentChat,
   useApprovalsInbox,
+  useRequest,
   useEntityList,
 } from '@lunnoa/client/react';
 
@@ -78,7 +78,7 @@ import {
 const { user, status, login, logout } = useLunnoaAuth();
 const lunnoa = useLunnoaClient();
 const { progress, status: progressStatus } = useExecutionProgress(executionId);
-const { waiting, pendingInput, submitInput } = useNeedsInput(progress);
+const { request, respond } = useRequest(executionId, waitingNodeId);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
 const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
 const { data, page, setPage } = useEntityList({ objectTypeSlug: 'invoice' });
@@ -150,9 +150,9 @@ const again = await lunnoa.executions.get(result.id, {
 });
 ```
 
-### Resume a NEEDS_INPUT execution from a custom form
+### Answer a waiting Request step
 
-Workflows can pause and wait for human input. Render a form for the waiting step and resume:
+Workflows can pause on a Request step and wait for a form or a decision. Read the request, render it, and answer:
 
 ```typescript
 const execution = await lunnoa.executions.get(executionId, {
@@ -160,10 +160,14 @@ const execution = await lunnoa.executions.get(executionId, {
 });
 const waiting = execution.executionPath?.find((s) => s.status === 'NEEDS_INPUT');
 
-await lunnoa.executions.submitInput(executionId, waiting!.nodeId, {
-  approved: true,
-  comment: 'Release the payment.',
-});
+const request = await lunnoa.requests.forNode(executionId, waiting!.nodeId);
+await lunnoa.requests.respondForNode(
+  executionId,
+  waiting!.nodeId,
+  request.type === 'input'
+    ? { values: { comment: 'Release the payment.' } }
+    : { decision: 'approved', comment: 'Release the payment.' },
+);
 const finished = await lunnoa.executions.waitUntilFinished(executionId);
 ```
 
@@ -194,9 +198,9 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 
 `lunnoa.approvals.get(approvalId)` returns one approval with its `request` (description, details, before/after changes, requester, frozen when the step paused). With four-eyes on (the step default), the requester cannot decide their own request.
 
-Author the step with `defineRequestApproval({ title, description, details, before, after, approverRoleIds, ... })`, a typed `defineAction`.
+Author the step with `defineRequest.approval({ title, description, details, before, after, roleIds, ... })`, a typed `defineAction`. Use `defineRequest.choice` to let a person pick one of several paths (answer with `{ pathId }`) and `defineRequest.pause` for a plain confirmation.
 
-Do not use `submitInput` for Request Approval nodes; that path is for generic `NEEDS_INPUT` forms.
+Use `executions.continueNode` only for Wait / Schedule and Merge Paths steps; Requests are answered with `requests.respondForNode`.
 
 ### Agent tool approvals
 
@@ -288,7 +292,7 @@ Re-run codegen whenever entity types, workflows, or agents change on the deploym
 
 ## Define, run, and CLI deploy
 
-Author local definitions with `defineWorkflow` / `defineAgent` / `defineEntityType`, run linear chains with `lunnoa.runs.start`, branch deployed workflows with `paths` on Request Approval or Conditional Paths, and upsert with the CLI (prefer CLI over calling upsert from app code). Agent and workflow upsert is by slug inside the workspace on the API key. An entity type slug is unique on the deployment. Deploy grants that type to the API key's workspace when the slug is new, and will not rewrite a type already granted to other workspaces. Instance writes reject unknown attribute keys unless `allowUnknownAttributes` is true — use the reserved `extensions` object for flexible bags:
+Author local definitions with `defineWorkflow` / `defineAgent` / `defineEntityType`, run linear chains with `lunnoa.runs.start`, branch deployed workflows with `paths` on an approval Request or Conditional Paths, and upsert with the CLI (prefer CLI over calling upsert from app code). Agent and workflow upsert is by slug inside the workspace on the API key. An entity type slug is unique on the deployment. Deploy grants that type to the API key's workspace when the slug is new, and will not rewrite a type already granted to other workspaces. Instance writes reject unknown attribute keys unless `allowUnknownAttributes` is true — use the reserved `extensions` object for flexible bags:
 
 ```bash
 npx @lunnoa/client entity-types deploy ./human.ts --url https://lunnoa.example --api-key lna_...

@@ -21,7 +21,6 @@ export interface ExecutionProgressPayload {
   startedAt?: string;
   stoppedAt?: string | null;
   executionPath: ExecutionPathStep[];
-  pendingInput?: unknown;
   output?: unknown;
 }
 

@@ -21,13 +21,6 @@ export {
 } from './use-execution-progress';
 
 export {
-  useNeedsInput,
-  type NeedsInputSource,
-  type UseNeedsInputOptions,
-  type UseNeedsInputResult,
-} from './use-needs-input';
-
-export {
   useAgentChat,
   type UseAgentChatOptions,
   type UseAgentChatResult,
@@ -39,6 +32,15 @@ export {
   type UseApprovalsInboxOptions,
   type UseApprovalsInboxResult,
 } from './use-approvals-inbox';
+
+export {
+  useRequest,
+  useRequests,
+  type RequestsStatus,
+  type UseRequestResult,
+  type UseRequestsOptions,
+  type UseRequestsResult,
+} from './use-requests';
 
 export {
   useToolApprovals,

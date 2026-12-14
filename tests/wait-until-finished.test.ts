@@ -116,22 +116,22 @@ describe('executions.waitUntilFinished', () => {
   });
 });
 
-describe('executions.submitInput', () => {
-  it('POSTs values to the step-input webhook', async () => {
-    let captured: { url?: string; body?: unknown } = {};
+describe('executions.continueNode', () => {
+  it('POSTs to the authenticated continue route', async () => {
+    let captured: { url?: string; method?: string } = {};
     const http = new HttpClient({
       baseUrl: 'https://lunnoa.example',
       apiKey: FAKE_API_KEY,
       fetch: async (url, init) => {
-        captured = { url: String(url), body: JSON.parse(String(init?.body)) };
-        return new Response('OK', { status: 200 });
+        captured = { url: String(url), method: init?.method };
+        return new Response('{}', { status: 200 });
       },
     });
     const executions = new ExecutionsResource(http);
-    await executions.submitInput('exec-1', 'node-7', { approved: true });
+    await executions.continueNode('exec-1', 'node-7');
     expect(captured.url).toBe(
-      'https://lunnoa.example/api/webhooks/executions/exec-1/nodes/node-7/input',
+      'https://lunnoa.example/api/executions/exec-1/nodes/node-7/continue',
     );
-    expect(captured.body).toEqual({ approved: true });
+    expect(captured.method).toBe('POST');
   });
 });

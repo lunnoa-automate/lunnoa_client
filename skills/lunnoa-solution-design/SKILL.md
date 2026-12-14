@@ -58,8 +58,12 @@ interrogation.
 
 ### Human-in-the-loop
 
-- Need a form mid-run? → Workflow `NEEDS_INPUT`
-- Need a reviewer inbox? → **Approvals**
+- A person gives data or a decision mid-run? → one **Request** step
+  (`defineRequest`): type `input` for a form, type `approval` for a decision.
+  Data that must be checked = an `input` followed by an `approval`.
+- Someone outside the workspace must fill the form? → `input` with
+  `externalEmails` (emailed single-use link; no external approvals)
+- Need a reviewer inbox? → **Requests** (both types, `lunnoa.requests`)
 - Need a work queue for humans? → **Queues**
 
 ### Integrations
@@ -86,11 +90,11 @@ interrogation.
 | One catalogue call | `actions.run` | One-step Execution (`source: SDK`) |
 | Linear multi-step, experiment | `runs.start` / `defineWorkflow` then run | One Execution; optional later deploy |
 | Reusable automation + triggers | Saved **Workflow** (`defineWorkflow` + `defineTrigger`, or the UI) | Discover trigger ids with `apps get <appId> --json`. Omit `trigger` for Manually Run with no fields. `runs.start` ignores the trigger. Wire step settings to trigger fields and earlier steps with `ref.trigger` / `ref.step`. |
-| Branches (approve / reject, if/else) | `defineWorkflow` with `paths` on Request Approval or Conditional Paths | The steps format does not merge paths. Repeat shared steps in each path, or build the join in the UI and `pull`: the file becomes graph JSON and `push` keeps the join. A TypeScript deploy (`codeSource: generated`) replaces the stored graph and locks the UI. |
+| Branches (approve / reject, if/else) | `defineWorkflow` with `paths` on an approval Request or Conditional Paths | The steps format does not merge paths. Repeat shared steps in each path, or build the join in the UI and `pull`: the file becomes graph JSON and `push` keeps the join. A TypeScript deploy (`codeSource: generated`) replaces the stored graph and locks the UI. |
 | Reasoning + tools + conversation | **Agent** | Tools = workflows, actions, knowledge |
 | Structured CRUD / portals | **Entities** + schemas | Codegen for typed accessors |
 | Reference / lookup data | **Tables** | `tables.upsertBySlug`; workflows use the Tables Lookup action |
-| Human review inbox | **Approvals** | |
+| Human review inbox | **Requests** | |
 | Assigned human work items | **Queues** | |
 
 ### Objects (entities) vs Tables
@@ -200,7 +204,7 @@ can execute. Use this shape:
 
 ### UI surfaces (headless)
 - [ ] Execution timeline (useExecutionProgress)
-- [ ] Needs-input form (useNeedsInput)
+- [ ] Request form (useRequest)
 - [ ] Agent chat
 - [ ] Approvals inbox
 - [ ] Entity table/forms

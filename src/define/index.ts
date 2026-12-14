@@ -242,15 +242,12 @@ export function defineAction(
   return { kind: DEFINE_KINDS.action, ...config };
 }
 
-export const REQUEST_APPROVAL_ACTION_ID =
-  'flow-control_action_request-approval';
-
 /**
- * Inputs of the Request Approval step. Every value may be a `ref.*` mapping.
+ * Inputs of an approval Request. Every value may be a `ref.*` mapping.
  * Approvers see the title, the description, a details table, and for changes
  * a field / before / after table with changed fields marked.
  */
-export interface RequestApprovalInput {
+interface RequestApprovalFields {
   title: string;
   /** Explains the request (Markdown). Stored under the key `instructions`. */
   description?: string;
@@ -279,29 +276,101 @@ export interface RequestApprovalInput {
   requesterMayNotApprove?: boolean;
 }
 
+export const REQUEST_ACTION_ID = 'flow-control_action_request';
+
+/** One field the person fills in on an `input` Request. */
+export type RequestInputFieldDefinition = TriggerInputFieldDefinition;
+
+type RequestStepShared = Omit<
+  RequestApprovalFields,
+  'approverUserIds' | 'approverRoleIds'
+> & {
+  /** People who may respond, by workspace user id, email or name. */
+  userIds?: string[] | string;
+  /** Roles who may respond, by role id or name. */
+  roleIds?: string[] | string;
+};
+
 /**
- * Typed `defineAction` for the Request Approval step. Use `paths` on the step
- * for the Approved / Rejected branches.
+ * Inputs of the Request step. `type: 'approval'` takes a decision and has two
+ * paths (Approved, Rejected). `type: 'choice'` lets the person pick one of any
+ * number of paths (each path label is an option). `type: 'input'` collects
+ * `fields` and continues on one path; without fields it is a plain pause.
+ * Chain an approval after an input to review the answers.
+ */
+export type RequestStepInput =
+  | (RequestStepShared & { type: 'approval' })
+  | (RequestStepShared & { type: 'choice' })
+  | (RequestStepShared & {
+      type: 'input';
+      /**
+       * The form. Leave out (or empty) for a plain confirmation: the person
+       * only presses Continue, like a pause.
+       */
+      fields?: RequestInputFieldDefinition[];
+      /** Also email a link to these addresses. They need no account. */
+      externalEmails?: string[] | string;
+    });
+
+/**
+ * Typed `defineAction` for the Request step. One step, two types.
  *
  * ```ts
- * const review = defineRequestApproval({
- *   title: 'SSI change',
- *   before: ref.step('load_ssi', 'values'),
- *   after: ref.trigger('newValues'),
- *   approverRoleIds: ['Operations Lead'],
- * });
+ * defineRequest({ type: 'input', title: 'Contract details',
+ *   fields: [{ id: 'iban', label: 'IBAN', required: true }],
+ *   externalEmails: ['client@example.com'] });
+ * defineRequest({ type: 'approval', title: 'Release payment', roleIds: ['Finance'] });
  * ```
+ *
+ * Later steps read the same output for both types: `status`, `response`,
+ * `approved`. `defineRequest.input(...)`, `.approval(...)`, `.choice(...)` and
+ * `.pause(...)` are shorthands.
  */
-export function defineRequestApproval(
-  input: RequestApprovalInput,
+export function defineRequest(
+  input: RequestStepInput,
   options: Pick<ActionDefinition, 'name' | 'description'> = {},
 ): ActionDefinition {
   if (!input.title?.trim()) {
-    throw new Error('defineRequestApproval requires a title');
+    throw new Error('defineRequest requires a title');
+  }
+  if (
+    input.type !== 'input' &&
+    input.type !== 'approval' &&
+    input.type !== 'choice'
+  ) {
+    throw new Error('defineRequest type must be "input", "approval" or "choice"');
   }
   const { description, requesterMayNotApprove, ...rest } = input;
+  if (input.type === 'input') {
+    const fields = input.fields ?? [];
+    if (!Array.isArray(fields)) {
+      throw new Error('defineRequest fields must be a list');
+    }
+    const ids = new Set<string>();
+    for (const field of fields) {
+      if (!field?.id?.trim()) {
+        throw new Error('defineRequest fields require an id');
+      }
+      if (ids.has(field.id)) {
+        throw new Error(`defineRequest field "${field.id}" is used twice`);
+      }
+      ids.add(field.id);
+    }
+    const { fields: _fields, ...others } = rest as typeof rest & {
+      fields: unknown;
+    };
+    return defineAction({
+      id: REQUEST_ACTION_ID,
+      ...options,
+      input: {
+        ...others,
+        customInputConfigValues: fields,
+        ...(description !== undefined ? { instructions: description } : {}),
+      },
+    });
+  }
   return defineAction({
-    id: REQUEST_APPROVAL_ACTION_ID,
+    id: REQUEST_ACTION_ID,
     ...options,
     input: {
       ...rest,
@@ -312,6 +381,27 @@ export function defineRequestApproval(
     },
   });
 }
+
+defineRequest.input = (
+  input: Omit<Extract<RequestStepInput, { type: 'input' }>, 'type'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'input' }, options);
+
+defineRequest.choice = (
+  input: Omit<Extract<RequestStepInput, { type: 'choice' }>, 'type'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'choice' }, options);
+
+/** An input Request without fields: the workflow waits until a person continues it. */
+defineRequest.pause = (
+  input: Omit<Extract<RequestStepInput, { type: 'input' }>, 'type' | 'fields'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'input' }, options);
+
+defineRequest.approval = (
+  input: Omit<Extract<RequestStepInput, { type: 'approval' }>, 'type'>,
+  options?: Pick<ActionDefinition, 'name' | 'description'>,
+): ActionDefinition => defineRequest({ ...input, type: 'approval' }, options);
 
 function assertTriggerConfig(config: Omit<TriggerDefinition, 'kind'>): void {
   if (!config.id?.trim()) {
@@ -378,11 +468,9 @@ function collectRefs(value: unknown, out: string[][]): void {
 }
 
 const CONDITIONAL_PATHS_ID = 'flow-control_action_conditional-paths';
-const APPROVAL_ID = 'flow-control_action_request-approval';
 const BRANCHING_ACTION_IDS = new Set([
   CONDITIONAL_PATHS_ID,
-  'flow-control_action_manually-decide-paths',
-  APPROVAL_ID,
+  REQUEST_ACTION_ID,
 ]);
 const PATH_CONDITION_SET = new Set<string>(PATH_CONDITIONS);
 const SINGLE_REF_PATTERN = /^={{step:[^}]*}}$/;
@@ -451,8 +539,14 @@ function assertStepRefs(config: Omit<WorkflowDefinition, 'kind'>): void {
           `${where}: a step with paths must be the last step in its list. Put later steps inside each path.`,
         );
       }
-      if (actionId === APPROVAL_ID && step.paths.length > 2) {
-        throw new Error(`${where}: Request Approval takes at most two paths (approved, then rejected).`);
+      if (actionId === REQUEST_ACTION_ID) {
+        const requestType = (step.use?.input as { type?: unknown } | undefined)?.type;
+        if (requestType === 'input') {
+          throw new Error(`${where}: an input Request continues on one path. Use paths on a choice or approval Request, or chain an approval after the input.`);
+        }
+        if (requestType !== 'choice' && step.paths.length > 2) {
+          throw new Error(`${where}: an approval Request takes at most two paths (approved, then rejected). Use type "choice" for more.`);
+        }
       }
       const labels = new Set<string>();
       for (const path of step.paths) {

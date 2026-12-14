@@ -69,6 +69,16 @@ export {
   type EligibleApprover,
 } from './resources/approvals';
 export {
+  RequestsResource,
+  TERMINAL_REQUEST_STATUSES,
+  isTerminalRequestStatus,
+  type RequestField,
+  type RequestItem,
+  type RequestStatus,
+  type RequestType,
+  type RespondBody,
+} from './resources/requests';
+export {
   AuthResource,
   SsoAuthResource,
 } from './resources/auth';
@@ -105,12 +115,13 @@ export {
   defineAiConnection,
   defineConnection,
   defineEntityType,
-  defineRequestApproval,
+  defineRequest,
   defineTrigger,
   defineWorkflow,
   DEFINE_KINDS,
-  REQUEST_APPROVAL_ACTION_ID,
-  type RequestApprovalInput,
+  REQUEST_ACTION_ID,
+  type RequestInputFieldDefinition,
+  type RequestStepInput,
   ref,
   resolveActionAppId,
   resolveActionId,

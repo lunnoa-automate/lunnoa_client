@@ -3386,7 +3386,7 @@
     },
     "/api/executions/{executionId}": {
       "get": {
-        "description": "Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from. Request the pendingInput expansion to receive the field schemas for steps currently waiting for user input.",
+        "description": "Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from.",
         "operationId": "ExecutionsController_findOne",
         "parameters": [
           {
@@ -3401,7 +3401,7 @@
             "name": "expansion",
             "required": false,
             "in": "query",
-            "description": "Comma-separated fields to expand. Available: createdAt, updatedAt, startedAt, stoppedAt, executionNumber, nodes, edges, status, statusMessage, continueExecutionAt, workflow, project, workspace, output, orientation, executionVariables, executionPath, pendingInput, source, name. executionPath is the derived, ordered list of executed (or queued) steps with labels, per-step status, timings, and loop iteration metadata. pendingInput is the field schema for steps paused in NEEDS_INPUT. Example: expansion=status,executionPath,pendingInput,source",
+            "description": "Comma-separated fields to expand. Available: createdAt, updatedAt, startedAt, stoppedAt, executionNumber, nodes, edges, status, statusMessage, continueExecutionAt, workflow, project, workspace, output, orientation, executionVariables, executionPath, source, name. executionPath is the derived, ordered list of executed (or queued) steps with labels, per-step status, timings, and loop iteration metadata. Example: expansion=status,executionPath,source",
             "schema": {
               "type": "string"
             }
@@ -3433,7 +3433,7 @@
     },
     "/api/executions/{executionId}/stream": {
       "get": {
-        "description": "Server-Sent Events stream for real-time execution updates. Emits `execution.progress` snapshots (status + executionPath + pendingInput) as steps change, `loop.progress` while For Each / Repeat loops run, `execution.finished` on terminal status, and periodic heartbeats. Use fetch with Authorization header (EventSource cannot send Bearer tokens). Ideal for custom timeline / progress UIs.",
+        "description": "Server-Sent Events stream for real-time execution updates. Emits `execution.progress` snapshots (status + executionPath) as steps change, `loop.progress` while For Each / Repeat loops run, `execution.finished` on terminal status, and periodic heartbeats. Use fetch with Authorization header (EventSource cannot send Bearer tokens). Ideal for custom timeline / progress UIs.",
         "operationId": "ExecutionsController_streamExecution",
         "parameters": [
           {
@@ -4166,61 +4166,6 @@
           }
         },
         "summary": "Trigger workflow via custom webhook (GET)",
-        "tags": [
-          "Webhooks"
-        ],
-        "x-public": true
-      }
-    },
-    "/api/webhooks/executions/{executionId}/nodes/{nodeId}/input": {
-      "post": {
-        "description": "Unauthenticated endpoint implementing the pause-for-user-input pattern: it resumes an execution paused in the NEEDS_INPUT status by submitting values for the node that is waiting. Identify the waiting node and its field schema via GET /executions/{executionId}?expansion=pendingInput,executionPath (steps with status NEEDS_INPUT, or the pendingInput array). Required fields from the schema must be present; missing required values return 400. The endpoint acknowledges receipt immediately and the execution resumes asynchronously.",
-        "operationId": "WebhookController_executionStepEventPOST",
-        "parameters": [
-          {
-            "name": "executionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "nodeId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "description": "Map of input values for the fields of the waiting node, keyed by field ID. Alternatively wrap values under customInputConfigValues (builder-compatible shape)."
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Acknowledgement that the input was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "description": "Empty acknowledgement body"
-                }
-              }
-            }
-          }
-        },
-        "summary": "Submit input to a workflow execution step",
         "tags": [
           "Webhooks"
         ],
@@ -5111,6 +5056,51 @@
           "Entities"
         ],
         "x-public": true
+      }
+    },
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+      "post": {
+        "summary": "Continue a waiting workflow step",
+        "description": "Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.",
+        "operationId": "ExecutionsController_continueNode",
+        "parameters": [
+          {
+            "name": "executionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement; poll the execution to track progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "tags": [
+          "Executions"
+        ]
       }
     }
   },
@@ -10572,85 +10562,6 @@
           "status"
         ]
       },
-      "PendingInputFieldDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "description": "Field ID used as the key when submitting input"
-          },
-          "label": {
-            "type": "string",
-            "description": "Human-readable field label"
-          },
-          "inputType": {
-            "type": "string",
-            "description": "Field input type from the workflow builder (e.g. text, number, select)"
-          },
-          "required": {
-            "type": "boolean",
-            "description": "Whether the field must be provided to resume"
-          },
-          "description": {
-            "type": "string",
-            "description": "Optional helper text for the field"
-          },
-          "options": {
-            "type": "array",
-            "description": "Selectable options when the field is a select-like input",
-            "items": {
-              "type": "object",
-              "properties": {
-                "label": {
-                  "type": "string"
-                },
-                "value": {
-                  "type": "string"
-                }
-              }
-            }
-          }
-        },
-        "required": [
-          "id",
-          "label",
-          "inputType",
-          "required"
-        ]
-      },
-      "PendingInputDto": {
-        "type": "object",
-        "properties": {
-          "nodeId": {
-            "type": "string",
-            "description": "ID of the waiting workflow node"
-          },
-          "label": {
-            "type": "string",
-            "description": "Human-friendly node name"
-          },
-          "actionId": {
-            "type": "string",
-            "description": "Action ID of the waiting node, when it is an action step"
-          },
-          "instructions": {
-            "type": "string",
-            "description": "Optional instructions configured on the waiting node"
-          },
-          "fields": {
-            "description": "Fields the custom UI should collect. Submit values keyed by field `id` to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input.",
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingInputFieldDto"
-            }
-          }
-        },
-        "required": [
-          "nodeId",
-          "label",
-          "fields"
-        ]
-      },
       "ExecutionActorDto": {
         "type": "object",
         "properties": {
@@ -10774,14 +10685,6 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/ExecutionPathStepDto"
-            }
-          },
-          "pendingInput": {
-            "description": "Field schemas for steps currently paused in NEEDS_INPUT. Each entry includes the waiting nodeId, label, optional instructions, and the fields to collect. Submit values keyed by field id to POST /api/webhooks/executions/{executionId}/nodes/{nodeId}/input. Included when `expansion=pendingInput` is requested. Only returned by GET /executions/{executionId}. Null when no step is waiting for input.",
-            "nullable": true,
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/PendingInputDto"
             }
           },
           "source": {

@@ -383,6 +383,19 @@ Start by interviewing me, then workflowApps.list() / codegen.
 
 Docs quickstart: [For agents](https://docs.lunnoa.com/guides/develop/client/for-agents) (or your deployment’s docs site).
 
+## Upgrading from earlier releases
+
+Human-in-the-loop steps are now one **Request** step with types `input`,
+`approval` and `choice`:
+
+- `lunnoa.requests` replaces `executions.submitInput` for answering steps;
+  `executions.continueNode` only continues Wait / Schedule and Merge Paths steps.
+- `defineRequest` (`.input`, `.approval`, `.choice`, `.pause`) replaces
+  `defineRequestApproval`. The old Request Approval, Get Input Data, Pause and
+  Manually Decide Path steps no longer exist on the server.
+- `useRequests` / `useRequest` replace `useNeedsInput`; the `pendingInput`
+  expansion is removed.
+
 ## Versioning and stability
 
 This package follows [semantic versioning](https://semver.org/). It targets the Lunnoa Automate **Public API v1**: endpoints marked stable by the platform's `x-public` contract. Public endpoints only change additively; breaking platform changes come with a deprecation window.

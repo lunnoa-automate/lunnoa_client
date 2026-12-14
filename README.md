@@ -66,7 +66,7 @@ import {
   useLunnoaClient,
   useExecutionProgress,
   useAgentChat,
-  useApprovalsInbox,
+  useRequests,
   useRequest,
   useEntityList,
 } from '@lunnoa/client/react';
@@ -80,7 +80,7 @@ const lunnoa = useLunnoaClient();
 const { progress, status: progressStatus } = useExecutionProgress(executionId);
 const { request, respond } = useRequest(executionId, waitingNodeId);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
-const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
+const { items, respond } = useRequests({ pollIntervalMs: 15_000 });
 const { data, page, setPage } = useEntityList({ objectTypeSlug: 'invoice' });
 ```
 
@@ -92,7 +92,7 @@ Most namespaces map to the Public API surface (`openapi.public.json`):
 
 `auth` · `agents` · `tasks` · `agentChat` (SSE streaming) · `workflows` · `executions` · `actions` · `entities` · `entityTypes` · `knowledge` · `queues` · `queueItems` · `variables` · `connections` · `workflowApps` · `discovery`
 
-`approvals` uses the authenticated **workspace** API (`/api/approvals/...`), not Public API v1. The inbox is filtered to requests where the current user is an eligible approver.
+`requests` uses the authenticated **workspace** API (`/api/requests/...`), not Public API v1. The inbox is filtered to requests the current user may answer, plus their history.
 
 `scorecards` also uses the workspace API (`/api/scorecards/...`): `list`, `get`, and `recordValue(measureId, { value, period?, note? })` to push a measure value from your own system (API key needs `scorecard:record`).
 
@@ -173,30 +173,30 @@ const finished = await lunnoa.executions.waitUntilFinished(executionId);
 
 The `executionPath` expansion is the business-readable step list (labels, per-step status, timings, loop iterations) custom UIs render progress from.
 
-### Approvals inbox (Request Approval nodes)
+### Requests inbox
 
-List pending approvals the authenticated user can decide, then approve or reject. Prefer a user JWT (pattern B) so eligibility matches a real person. Requires `approvals:read` / `approvals:decide`.
+A request is anything a person is asked to answer: a workflow's Request step (`source: 'workflow'`) or an agent tool call that needs sign-off (`source: 'agent_tool'`). It asks for a form (`type: 'input'`), a decision (`'approval'`) or a path (`'choice'`). `lunnoa.requests` is the one API for all of them. Prefer a user JWT (pattern B) so eligibility matches a real person. Requires `approvals:read` / `approvals:decide`.
 
 ```typescript
-const { items } = await lunnoa.approvals.inbox(); // pending + partially_approved
+const { items } = await lunnoa.requests.inbox(); // open requests the caller may answer
 
 for (const person of items[0]?.eligibleApprovers ?? []) {
-  console.log(person.email, person.name); // who can still decide
+  console.log(person.email, person.name); // approvals: who can still decide
 }
 
-await lunnoa.approvals.decide(items[0]!.approvalId, {
-  decision: 'approved',
+await lunnoa.requests.respond(items[0]!.requestId, {
+  decision: 'approved', // approval; `values` for input, `pathId` for choice
   comment: 'Within policy limits.',
 });
 
 // Or by execution + node when you already have those IDs:
-await lunnoa.executions.submitApproval(executionId, nodeId, {
+await lunnoa.requests.respondForNode(executionId, nodeId, {
   decision: 'rejected',
   comment: 'Amount exceeds limit.',
 });
 ```
 
-`lunnoa.approvals.get(approvalId)` returns one approval with its `request` (description, details, before/after changes, requester, frozen when the step paused). With four-eyes on (the step default), the requester cannot decide their own request.
+`lunnoa.requests.get(requestId)` returns one request with its detail: `fields` (input), `options` (choice), `request` for approvals (description, details, before/after changes, requester, frozen when the step paused) and `agentTool` for agent tool requests. With four-eyes on (the step default), the requester cannot decide their own request.
 
 Author the step with `defineRequest.approval({ title, description, details, before, after, roleIds, ... })`, a typed `defineAction`. Use `defineRequest.choice` to let a person pick one of several paths (answer with `{ pathId }`) and `defineRequest.pause` for a plain confirmation.
 
@@ -204,7 +204,7 @@ Use `executions.continueNode` only for Wait / Schedule and Merge Paths steps; Re
 
 ### Agent tool approvals
 
-An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a case in the same Approvals inbox (`source: 'agent_tool'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
+An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a request in the same inbox (`source: 'agent_tool'`, `type: 'approval'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
 
 ```typescript
 // Turn it on when you deploy the agent (`enabled` defaults to true here):
@@ -216,20 +216,23 @@ defineAgent({
 });
 // Agent JSON files use settings.toolApprovalPolicy with the same fields.
 
-// Only agent cases, across every page:
-for await (const item of lunnoa.approvals.iterateInbox()) {
-  if (isAgentToolApproval(item)) console.log(item.agentTool.toolName, item.agentTool.agent?.name);
+// Only agent tool requests, across every page:
+for await (const item of lunnoa.requests.iterateInbox()) {
+  if (isAgentToolRequest(item)) console.log(item.agentTool.toolName, item.agentTool.agent?.name);
 }
 
+// Decide one like any other request:
+await lunnoa.requests.respond(requestId, { decision: 'approved' });
+
 // Scripts: wait until decided and, if approved, until the tool has run.
-const done = await lunnoa.approvals.waitForDecision(approvalId, { untilToolExecuted: true, timeoutMs: 3_600_000 });
+const done = await lunnoa.requests.waitForResponse(requestId, { untilToolExecuted: true, timeoutMs: 3_600_000 });
 console.log(done.status, done.agentTool?.result);
 
 // Audit: policy snapshot, frozen request with its hash, and every decision.
-const attestation = await lunnoa.approvals.attestation(approvalId);
+const attestation = await lunnoa.requests.attestation(requestId);
 ```
 
-In a chat UI, `getToolApprovalRequests(messages)` lists the held calls, and the React hook `useToolApprovals(messages)` follows each case until it is decided and the tool has run (`status`, `result`, `settled`). `useApprovalsInbox({ source: 'agent_tool' })` shows only agent cases.
+In a chat UI, `getToolApprovalRequests(messages)` lists the held calls, and the React hook `useToolApprovals(messages)` follows each request until it is decided and the tool has run (`status`, `result`, `settled`). `useRequests({ source: 'agent_tool' })` shows only agent tool requests.
 
 ```tsx
 const chat = useAgentChat(agentId);

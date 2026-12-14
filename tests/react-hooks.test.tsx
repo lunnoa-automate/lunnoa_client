@@ -10,7 +10,6 @@ import {
 } from '../src';
 import {
   LunnoaAuthProvider,
-  useApprovalsInbox,
   useRequest,
   useRequests,
   useEntityList,
@@ -173,61 +172,6 @@ describe('useExecutionProgress', () => {
   });
 });
 
-describe('useApprovalsInbox', () => {
-  it('loads inbox and refreshes after decide', async () => {
-    let inboxCalls = 0;
-    const fetchImpl = withMe(async (url, init) => {
-      if (url.includes('/api/approvals/inbox')) {
-        inboxCalls += 1;
-        return Response.json({
-          items:
-            inboxCalls === 1
-              ? [
-                  {
-                    approvalId: 'ap-1',
-                    executionId: 'ex-1',
-                    nodeId: 'n1',
-                    title: 'Approve spend',
-                    status: 'pending',
-                    requiredCount: 1,
-                    receivedApprovals: 0,
-                  },
-                ]
-              : [],
-        });
-      }
-      if (url.includes('/decide') && init?.method === 'POST') {
-        return Response.json({
-          executionId: 'ex-1',
-          nodeId: 'n1',
-          terminal: true,
-          canDecide: false,
-          approval: {},
-        });
-      }
-      throw new Error(`Unexpected fetch ${url}`);
-    });
-
-    const client = seededClient(fetchImpl);
-    const { result } = renderHook(() => useApprovalsInbox(), {
-      wrapper: wrapperFor(client),
-    });
-
-    await waitFor(() => {
-      expect(result.current.status).toBe('ready');
-    });
-    expect(result.current.items).toHaveLength(1);
-
-    await act(async () => {
-      await result.current.decide('ap-1', { decision: 'approved' });
-    });
-
-    await waitFor(() => {
-      expect(result.current.items).toHaveLength(0);
-    });
-  });
-});
-
 describe('useRequests', () => {
   it('loads both types, filters by type and answers an input request', async () => {
     let calls = 0;
@@ -238,8 +182,8 @@ describe('useRequests', () => {
           items:
             calls === 1
               ? [
-                  { approvalId: 'rq-1', type: 'input', title: 'Form', status: 'pending' },
-                  { approvalId: 'rq-2', title: 'Old approval', status: 'pending' },
+                  { requestId: 'rq-1', type: 'input', title: 'Form', status: 'pending' },
+                  { requestId: 'rq-2', type: 'approval', title: 'Approval', status: 'pending' },
                 ]
               : [],
         });
@@ -255,7 +199,7 @@ describe('useRequests', () => {
       wrapper: wrapperFor(client),
     });
     await waitFor(() => expect(result.current.status).toBe('ready'));
-    expect(result.current.items.map((item) => item.approvalId)).toEqual(['rq-1']);
+    expect(result.current.items.map((item) => item.requestId)).toEqual(['rq-1']);
 
     await act(async () => {
       await result.current.respond('rq-1', { values: { iban: 'CH93' } });

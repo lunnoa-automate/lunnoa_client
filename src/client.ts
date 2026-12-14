@@ -9,7 +9,6 @@ import { DiscoveryResource } from './resources/discovery';
 import { EntitiesResource } from './resources/entities';
 import { EntityTypesResource } from './resources/entity-types';
 import { TablesResource } from './resources/tables';
-import { ApprovalsResource } from './resources/approvals';
 import { RequestsResource } from './resources/requests';
 import { ExecutionsResource } from './resources/executions';
 import { KnowledgeResource } from './resources/knowledge';
@@ -56,9 +55,7 @@ export class LunnoaClient {
    * Prefer `defineWorkflow` + `runs.start` for local linear chains.
    */
   readonly runs: RunsResource;
-  /** Authenticated Approvals inbox (workspace API). */
-  readonly approvals: ApprovalsResource;
-  /** Requests of both types, input and approval (workspace API). */
+  /** Requests: inputs, approvals and choices from workflows and agent tool calls (workspace API). */
   readonly requests: RequestsResource;
   readonly entities: EntitiesResource;
   readonly entityTypes: EntityTypesResource;
@@ -88,7 +85,6 @@ export class LunnoaClient {
     this.executions = new ExecutionsResource(this.http, this.workflowApps);
     this.actions = new ActionsResource(this.http, this.executions);
     this.runs = new RunsResource(this.http, this.executions);
-    this.approvals = new ApprovalsResource(this.http);
     this.requests = new RequestsResource(this.http);
     this.workflows = new WorkflowsResource(this.http, this.executions);
     this.entities = new EntitiesResource(this.http);

@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { RequestItem, RespondBody } from '../resources/requests';
+import type {
+  RequestItem,
+  RequestSource,
+  RequestType,
+  RespondBody,
+} from '../resources/requests';
 import { useLunnoaClient } from './auth';
 
 export type RequestsStatus = 'idle' | 'loading' | 'ready' | 'error';
@@ -13,7 +18,9 @@ export interface UseRequestsOptions {
   /** Inbox filter; defaults to `pending`. `done` includes answered input requests. */
   status?: 'pending' | 'done' | string;
   /** Keep only one type. Filters the loaded page. */
-  type?: 'input' | 'approval' | 'choice';
+  type?: RequestType;
+  /** Keep only one source, e.g. `agent_tool` for agent tool approvals. Filters the loaded page. */
+  source?: RequestSource;
   /** Poll interval in ms. Off by default. */
   pollIntervalMs?: number;
 }
@@ -28,7 +35,7 @@ export interface UseRequestsResult {
 }
 
 /**
- * Requests inbox for the current user, both types (workspace API).
+ * Requests inbox for the current user: every source and type (workspace API).
  *
  * ```tsx
  * const { items, respond } = useRequests({ type: 'input' });
@@ -38,6 +45,7 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsResult
   const client = useLunnoaClient();
   const inboxStatus = options.status ?? 'pending';
   const type = options.type;
+  const source = options.source;
   const pollIntervalMs = options.pollIntervalMs ?? 0;
 
   const [items, setItems] = useState<RequestItem[]>([]);
@@ -51,9 +59,10 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsResult
     try {
       const result = await clientRef.current.requests.inbox({ status: inboxStatus });
       const all = result.items ?? [];
-      const next = type
-        ? all.filter((item) => (item.type ?? 'approval') === type)
-        : all;
+      const next = all.filter(
+        (item) =>
+          (!type || item.type === type) && (!source || item.source === source),
+      );
       setItems(next);
       setError(null);
       setStatus('ready');
@@ -64,7 +73,7 @@ export function useRequests(options: UseRequestsOptions = {}): UseRequestsResult
       setStatus('error');
       throw next;
     }
-  }, [inboxStatus, type]);
+  }, [inboxStatus, type, source]);
 
   const respond = useCallback(
     async (requestId: string, body: RespondBody) => {

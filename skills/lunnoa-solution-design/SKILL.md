@@ -206,7 +206,7 @@ can execute. Use this shape:
 - [ ] Execution timeline (useExecutionProgress)
 - [ ] Request form (useRequest)
 - [ ] Agent chat
-- [ ] Approvals inbox
+- [ ] Requests inbox (useRequests)
 - [ ] Entity table/forms
 
 ### Out of scope

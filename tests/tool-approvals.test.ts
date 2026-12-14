@@ -5,10 +5,13 @@ import { HttpClient } from '../src/core/http';
 import { defineAgent } from '../src/define';
 import { agentDefinitionToUpsert } from '../src/resources/agents';
 import {
-  ApprovalsResource,
-  isAgentToolApproval,
-} from '../src/resources/approvals';
-import { getToolApprovalRequests } from '../src/streaming/tool-approvals';
+  RequestsResource,
+  isAgentToolRequest,
+} from '../src/resources/requests';
+import {
+  getToolApprovalRequests,
+  pendingRequestIdOf,
+} from '../src/streaming/tool-approvals';
 import { FAKE_API_KEY } from './fixtures';
 
 const json = (body: unknown) =>
@@ -17,14 +20,15 @@ const json = (body: unknown) =>
     headers: { 'Content-Type': 'application/json' },
   });
 
-function approvalsWith(fetchMock: typeof fetch) {
-  return new ApprovalsResource(
+function requestsWith(fetchMock: typeof fetch) {
+  return new RequestsResource(
     new HttpClient({ baseUrl: 'https://lunnoa.example', apiKey: FAKE_API_KEY, fetch: fetchMock }),
   );
 }
 
 const agentToolItem = (over: Record<string, unknown> = {}) => ({
-  approvalId: 'ap-1',
+  requestId: 'ap-1',
+  type: 'approval',
   executionId: null,
   nodeId: 'tool:call-1',
   title: 'Send email',
@@ -36,41 +40,50 @@ const agentToolItem = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-describe('approvals for agent tool calls', () => {
+describe('requests from agent tool calls', () => {
   it('iterateInbox follows nextCursor and sends limit', async () => {
     const urls: string[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
       urls.push(url);
       return url.includes('cursor=c2')
-        ? json({ items: [agentToolItem({ approvalId: 'ap-2' })] })
+        ? json({ items: [agentToolItem({ requestId: 'ap-2' })] })
         : json({ items: [agentToolItem()], nextCursor: 'c2' });
     });
     const ids: string[] = [];
-    for await (const item of approvalsWith(fetchMock).iterateInbox({ limit: 1 })) {
-      ids.push(item.approvalId);
+    for await (const item of requestsWith(fetchMock).iterateInbox({ limit: 1 })) {
+      ids.push(item.requestId);
     }
     expect(ids).toEqual(['ap-1', 'ap-2']);
     expect(urls[0]).toContain('limit=1');
     expect(urls[0]).toContain('status=pending');
   });
 
-  it('isAgentToolApproval tells agent cases from workflow steps', () => {
-    expect(isAgentToolApproval(agentToolItem() as never)).toBe(true);
-    expect(isAgentToolApproval({ source: 'workflow' })).toBe(false);
-    expect(isAgentToolApproval({})).toBe(false);
+  it('isAgentToolRequest tells agent tool calls from workflow steps', () => {
+    expect(isAgentToolRequest(agentToolItem() as never)).toBe(true);
+    expect(isAgentToolRequest({ source: 'workflow' })).toBe(false);
+  });
+
+  it('respond decides an agent tool request on the requests route', async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      expect(String(input)).toBe('https://lunnoa.example/api/requests/ap-1/respond');
+      expect(JSON.parse(String(init?.body))).toEqual({ decision: 'approved', comment: 'ok' });
+      return json({ terminal: true, canDecide: false, executionId: null, nodeId: 'tool:call-1', approval: {} });
+    });
+    const result = await requestsWith(fetchMock).respond('ap-1', { decision: 'approved', comment: 'ok' });
+    expect(result).toMatchObject({ terminal: true });
   });
 
   it('attestation reads the audit export', async () => {
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
-      expect(String(input)).toBe('https://lunnoa.example/api/approvals/ap-1/attestation');
-      return json({ kind: 'approval-attestation', approvalId: 'ap-1', requestHash: 'h', decisions: [] });
+      expect(String(input)).toBe('https://lunnoa.example/api/requests/ap-1/attestation');
+      return json({ kind: 'approval-attestation', requestId: 'ap-1', requestHash: 'h', decisions: [] });
     });
-    const att = await approvalsWith(fetchMock).attestation('ap-1');
+    const att = await requestsWith(fetchMock).attestation('ap-1');
     expect(att.requestHash).toBe('h');
   });
 
-  it('waitForDecision waits for the approved tool to run when asked', async () => {
+  it('waitForResponse waits for the approved tool to run when asked', async () => {
     const states = [
       agentToolItem(),
       agentToolItem({ status: 'approved' }),
@@ -81,7 +94,7 @@ describe('approvals for agent tool calls', () => {
     ];
     let call = 0;
     const fetchMock = vi.fn(async () => json(states[Math.min(call++, states.length - 1)]));
-    const item = await approvalsWith(fetchMock).waitForDecision('ap-1', {
+    const item = await requestsWith(fetchMock).waitForResponse('ap-1', {
       intervalMs: 1,
       untilToolExecuted: true,
     });
@@ -89,14 +102,14 @@ describe('approvals for agent tool calls', () => {
     expect(item.agentTool?.result).toEqual({ ok: true });
   });
 
-  it('waitForDecision returns a rejection at once and times out on open cases', async () => {
+  it('waitForResponse returns a rejection at once and times out on open requests', async () => {
     const rejected = vi.fn(async () => json(agentToolItem({ status: 'rejected' })));
-    expect((await approvalsWith(rejected).waitForDecision('ap-1', { intervalMs: 1 })).status).toBe(
+    expect((await requestsWith(rejected).waitForResponse('ap-1', { intervalMs: 1 })).status).toBe(
       'rejected',
     );
     const open = vi.fn(async () => json(agentToolItem()));
     await expect(
-      approvalsWith(open).waitForDecision('ap-1', { intervalMs: 250, timeoutMs: 10 }),
+      requestsWith(open).waitForResponse('ap-1', { intervalMs: 250, timeoutMs: 10 }),
     ).rejects.toThrow(/still pending/);
   });
 });
@@ -115,7 +128,7 @@ describe('getToolApprovalRequests', () => {
             toolCallId: 'call-1',
             state: 'output-available',
             input: { to: 'ops@bank.example' },
-            output: { status: 'pending_approval', approvalId: 'ap-1', message: 'Waiting' },
+            output: { status: 'pending_approval', requestId: 'ap-1', message: 'Waiting' },
           },
           {
             type: 'dynamic-tool',
@@ -123,6 +136,7 @@ describe('getToolApprovalRequests', () => {
             toolCallId: 'call-2',
             state: 'output-available',
             input: {},
+            // Saved before requests were unified: the id is under `approvalId`.
             output: { status: 'pending_approval', approvalId: 'ap-2' },
           },
           {
@@ -136,7 +150,7 @@ describe('getToolApprovalRequests', () => {
     ] as unknown as UIMessage[];
     expect(getToolApprovalRequests(messages)).toEqual([
       {
-        approvalId: 'ap-1',
+        requestId: 'ap-1',
         toolCallId: 'call-1',
         toolName: 'outlook_send',
         messageId: 'a1',
@@ -144,7 +158,7 @@ describe('getToolApprovalRequests', () => {
         message: 'Waiting',
       },
       {
-        approvalId: 'ap-2',
+        requestId: 'ap-2',
         toolCallId: 'call-2',
         toolName: 'mcp_delete',
         messageId: 'a1',
@@ -152,6 +166,15 @@ describe('getToolApprovalRequests', () => {
         message: undefined,
       },
     ]);
+  });
+});
+
+describe('pendingRequestIdOf', () => {
+  it('reads the request id only from a held output', () => {
+    expect(pendingRequestIdOf({ status: 'pending_approval', requestId: 'rq-1' })).toBe('rq-1');
+    expect(pendingRequestIdOf({ status: 'pending_approval', approvalId: 'rq-0' })).toBe('rq-0');
+    expect(pendingRequestIdOf({ status: 'done', requestId: 'rq-1' })).toBeUndefined();
+    expect(pendingRequestIdOf(null)).toBeUndefined();
   });
 });
 

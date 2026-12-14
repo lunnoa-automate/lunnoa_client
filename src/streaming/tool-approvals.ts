@@ -3,9 +3,10 @@ import type { UIMessage } from 'ai';
 /** Tool output status the server returns when a call was held for approval. */
 export const PENDING_TOOL_APPROVAL_STATUS = 'pending_approval';
 
-/** A tool call in the chat that opened an approval case instead of running. */
+/** A tool call in the chat that opened an approval request instead of running. */
 export interface ToolApprovalRequest {
-  approvalId: string;
+  /** The request to read and answer with `client.requests`. */
+  requestId: string;
   toolCallId: string;
   toolName: string;
   /** Id of the assistant message that holds the call. */
@@ -32,21 +33,22 @@ function toolNameOf(part: ToolLikePart): string | undefined {
 }
 
 /**
- * Reads a tool output and returns its approval id when the call is waiting
+ * Reads a tool output and returns its request id when the call is waiting
  * for approval (the agent has an approval policy and the call was gated).
  */
-export function pendingApprovalIdOf(output: unknown): string | undefined {
+export function pendingRequestIdOf(output: unknown): string | undefined {
   if (!output || typeof output !== 'object') return undefined;
-  const o = output as { status?: unknown; approvalId?: unknown };
-  return o.status === PENDING_TOOL_APPROVAL_STATUS && typeof o.approvalId === 'string'
-    ? o.approvalId
-    : undefined;
+  const o = output as { status?: unknown; requestId?: unknown; approvalId?: unknown };
+  if (o.status !== PENDING_TOOL_APPROVAL_STATUS) return undefined;
+  // Chats saved before requests were unified store the id as `approvalId`.
+  const id = o.requestId ?? o.approvalId;
+  return typeof id === 'string' ? id : undefined;
 }
 
 /**
  * Every tool call in the conversation that is or was held for approval, oldest first.
  * The messages keep the held output after a decision; read the current state
- * with `client.approvals.get(approvalId)`.
+ * with `client.requests.get(requestId)`.
  */
 export function getToolApprovalRequests(
   messages: readonly UIMessage[],
@@ -58,11 +60,11 @@ export function getToolApprovalRequests(
       const part = raw as ToolLikePart;
       const toolName = toolNameOf(part);
       if (!toolName || part.state !== 'output-available') continue;
-      const approvalId = pendingApprovalIdOf(part.output);
-      if (!approvalId) continue;
+      const requestId = pendingRequestIdOf(part.output);
+      if (!requestId) continue;
       const msg = (part.output as { message?: unknown }).message;
       out.push({
-        approvalId,
+        requestId,
         toolCallId: part.toolCallId ?? '',
         toolName,
         messageId: message.id,

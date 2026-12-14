@@ -138,7 +138,6 @@ import {
   useLunnoaClient,
   useExecutionProgress,
   useAgentChat,
-  useApprovalsInbox,
   useRequests,
   useRequest,
   useEntityList,
@@ -152,9 +151,8 @@ const { user, status, login, logout, verify2faLogin } = useLunnoaAuth();
 const lunnoa = useLunnoaClient(); // same client for entities / actions / chat
 const { progress } = useExecutionProgress(executionId);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
-const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
-// Requests of both types (input and approval):
-const { items: requests, respond } = useRequests({ type: 'input' });
+// Every request the user may answer: inputs, approvals, choices, agent tool approvals.
+const { items: requests, respond } = useRequests({ pollIntervalMs: 15_000 });
 const { request, respond: answerStep } = useRequest(executionId, waitingNodeId);
 const { data, setPage } = useEntityList({ objectTypeSlug: 'invoice' });
 ```
@@ -819,35 +817,39 @@ const { items: work } = await lunnoa.queueItems.listByObject(ticket.id);
 
 ---
 
-## 9. Recipe: Approvals inbox (Request Approval nodes)
+## 9. Recipe: Requests inbox
 
-`lunnoa.approvals` mirrors Automate **Approvals** (`/approvals`). It uses the
-workspace API (`/api/approvals/...`), not Public API v1. The inbox is filtered
-to requests where the **current user** is eligible and has not decided yet.
-The caller is the signed-in Lunnoa user. Role needs `approvals:read` / `approvals:decide`.
+A request is anything a person is asked to answer: a workflow's Request step
+(`source: 'workflow'`) or an agent tool call that needs sign-off
+(`source: 'agent_tool'`). It asks for a form (`type: 'input'`), a decision
+(`'approval'`) or a path (`'choice'`). `lunnoa.requests` is the only API for
+them. It mirrors Automate **Requests** (`/requests`) and uses the workspace API
+(`/api/requests/...`), not Public API v1. The inbox is filtered to requests the
+**current user** may answer and has not answered yet. The caller is the
+signed-in Lunnoa user. Role needs `approvals:read` / `approvals:decide`.
 
 ```typescript
-const { items } = await lunnoa.approvals.inbox(); // pending + partially_approved
+const { items } = await lunnoa.requests.inbox(); // pending + partially_approved
 
 for (const person of items[0]?.eligibleApprovers ?? []) {
-  // person.workspaceUserId, email, name?
+  // approvals: person.workspaceUserId, email, name?
   console.log(person.email);
 }
 
 // The inbox carries requestedBy, requestedAt and changeCount. get() adds the
-// full request (description, details, changes, requester).
-const detail = await lunnoa.approvals.get(items[0]!.approvalId);
+// detail: fields (input), options (choice), request (approval snapshot).
+const detail = await lunnoa.requests.get(items[0]!.requestId);
 for (const row of detail.request?.changes?.rows ?? []) {
   // row.label, row.before, row.after, row.change: added | removed | changed | unchanged
 }
 
-await lunnoa.approvals.decide(detail.approvalId, {
-  decision: 'approved', // or 'rejected'
+await lunnoa.requests.respond(detail.requestId, {
+  decision: 'approved', // or 'rejected'; `values` for input, `pathId` for choice
   comment: 'Within policy limits.',
 });
 
 // Or when you already have executionId + nodeId:
-await lunnoa.executions.submitApproval(executionId, nodeId, {
+await lunnoa.requests.respondForNode(executionId, nodeId, {
   decision: 'rejected',
   comment: 'Amount exceeds limit.',
 });
@@ -859,14 +861,14 @@ with emails (capped; not Azure object IDs).
 
 Four-eyes: when the step has `requesterMayNotApprove` on (the default), the
 requester is not in `eligibleApprovers`, does not see the request in the
-pending inbox, and gets 403 on `decide`. `isRequester` and
+pending inbox, and gets 403 on `respond`. `isRequester` and
 `excludeRequester` on each item tell a custom UI which message to show.
 
 ---
 
 ## 9b. Recipe: Agent tool approvals
 
-An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a case in the same Approvals inbox (`source: 'agent_tool'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
+An agent can require approval before its own write, send and delete tool calls. A gated call does not run: it opens a request in the same inbox (`source: 'agent_tool'`, `type: 'approval'`, `executionId: null`), runs once with the same parameters when approved, and the result is posted to the chat.
 
 ```typescript
 // Turn it on when you deploy the agent (`enabled` defaults to true here):
@@ -878,20 +880,23 @@ defineAgent({
 });
 // Agent JSON files use settings.toolApprovalPolicy with the same fields.
 
-// Only agent cases, across every page:
-for await (const item of lunnoa.approvals.iterateInbox()) {
-  if (isAgentToolApproval(item)) console.log(item.agentTool.toolName, item.agentTool.agent?.name);
+// Only agent tool requests, across every page:
+for await (const item of lunnoa.requests.iterateInbox()) {
+  if (isAgentToolRequest(item)) console.log(item.agentTool.toolName, item.agentTool.agent?.name);
 }
 
+// Decide one like any other request:
+await lunnoa.requests.respond(requestId, { decision: 'approved' });
+
 // Scripts: wait until decided and, if approved, until the tool has run.
-const done = await lunnoa.approvals.waitForDecision(approvalId, { untilToolExecuted: true, timeoutMs: 3_600_000 });
+const done = await lunnoa.requests.waitForResponse(requestId, { untilToolExecuted: true, timeoutMs: 3_600_000 });
 console.log(done.status, done.agentTool?.result);
 
 // Audit: policy snapshot, frozen request with its hash, and every decision.
-const attestation = await lunnoa.approvals.attestation(approvalId);
+const attestation = await lunnoa.requests.attestation(requestId);
 ```
 
-In a chat UI, `getToolApprovalRequests(messages)` lists the held calls, and the React hook `useToolApprovals(messages)` follows each case until it is decided and the tool has run (`status`, `result`, `settled`). `useApprovalsInbox({ source: 'agent_tool' })` shows only agent cases.
+In a chat UI, `getToolApprovalRequests(messages)` lists the held calls, and the React hook `useToolApprovals(messages)` follows each request until it is decided and the tool has run (`status`, `result`, `settled`). `useRequests({ source: 'agent_tool' })` shows only agent tool requests.
 
 ```tsx
 const chat = useAgentChat(agentId);
@@ -910,7 +915,7 @@ const { pending } = useToolApprovals(chat.messages);
 4. Build forms/tables from `attributeSchema` / `customInputConfig` (or the generated types).
 5. Render workflow progress from `executionPath`; handle `NEEDS_INPUT` with `requests.forNode` and `requests.respondForNode`.
 6. For single-action calls, use `actions.run`; for linear multi-step, use `runs.start` / `defineWorkflow`. Save agents and workflows as JSON in `lunnoa/` and use `npx lunnoa-client status`, then `pull`, then `push` (section 5d). Ask the human before `--force`. Use `npx @lunnoa/client workflows|agents deploy` for a TypeScript file that needs code (`codeSource: generated`). Discover actions via `npx @lunnoa/client tools list|get|search` (or `workflowApps.list()`). Discover triggers via `apps get <appId> --json` and pass `defineTrigger` on `defineWorkflow` (omit it for Manually Run with no fields). `runs.start` does not save the trigger. Pass trigger inputs and earlier step outputs into step settings with `ref.trigger` / `ref.step` (key the source step). Branch with `paths` on an approval Request or Conditional Paths (last step only). Discover agent models via `npx @lunnoa/client ai-connections list --json` (or `aiConnections.list()`).
-7. For Request steps (input or approval), use `requests.inbox` / `requests.respond` (or `requests.respondForNode`). `approvals.inbox` / `approvals.decide` still work for approvals. Agent tool calls held for approval show up in the same inbox with `source: 'agent_tool'` (section 9b).
+7. For every request (input, approval, choice, agent tool approval), use `requests.inbox` / `requests.respond` (or `requests.respondForNode` for a waiting step). Agent tool calls held for approval are requests with `source: 'agent_tool'` (section 9b).
 8. Chat: stream via SSE, handle resume (reconnects) and stop, load history from the task.
 9. Handle `LunnoaApiError`: 401 → re-auth; 403 → hide the capability; 429 → back off.
 10. Do not use toolkit `createAction` when you meant client `defineAction`.

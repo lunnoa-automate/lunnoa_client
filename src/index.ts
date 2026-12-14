@@ -30,7 +30,7 @@ export {
 export { parseSseStream, parseSseEvents, type SseEvent } from './streaming/sse';
 export {
   getToolApprovalRequests,
-  pendingApprovalIdOf,
+  pendingRequestIdOf,
   PENDING_TOOL_APPROVAL_STATUS,
   type ToolApprovalRequest,
 } from './streaming/tool-approvals';
@@ -50,33 +50,27 @@ export {
   type WaitUntilFinishedOptions,
 } from './resources/executions';
 export {
-  ApprovalsResource,
-  type ApprovalAgentTool,
-  type ApprovalAttestation,
-  type ApprovalChangeRow,
-  type ApprovalInboxOptions,
-  type ApprovalSource,
-  type ApprovalStatus,
-  type WaitForApprovalOptions,
-  isAgentToolApproval,
-  isTerminalApprovalStatus,
-  TERMINAL_APPROVAL_STATUSES,
-  type ApprovalDecisionBody,
-  type ApprovalDecisionResult,
-  type ApprovalInboxItem,
-  type ApprovalRequest,
-  type ApprovalRequester,
-  type EligibleApprover,
-} from './resources/approvals';
-export {
   RequestsResource,
   TERMINAL_REQUEST_STATUSES,
+  isAgentToolRequest,
+  isSettledRequest,
   isTerminalRequestStatus,
+  type ApprovalDecisionResult,
+  type EligibleApprover,
+  type RequestAgentTool,
+  type RequestAttestation,
+  type RequestChangeRow,
   type RequestField,
+  type RequestInboxOptions,
   type RequestItem,
+  type RequestOption,
+  type RequestRequester,
+  type RequestSnapshot,
+  type RequestSource,
   type RequestStatus,
   type RequestType,
   type RespondBody,
+  type WaitForResponseOptions,
 } from './resources/requests';
 export {
   AuthResource,

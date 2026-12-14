@@ -2,10 +2,9 @@ import type { UIMessage } from 'ai';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
-  isTerminalApprovalStatus,
-  type ApprovalDecisionBody,
-  type ApprovalInboxItem,
-} from '../resources/approvals';
+  isSettledRequest,
+  type RequestItem,
+} from '../resources/requests';
 import {
   getToolApprovalRequests,
   type ToolApprovalRequest,
@@ -13,18 +12,18 @@ import {
 import { useLunnoaClient } from './auth';
 
 export interface ToolApprovalState extends ToolApprovalRequest {
-  /** Latest approval as the server reports it; undefined until first loaded. */
-  approval?: ApprovalInboxItem;
+  /** The request as the server reports it; undefined until first loaded. */
+  request?: RequestItem;
   /** `pending` until approved, rejected or expired. */
   status: string;
   /** Approved and run: what the tool returned. */
   result?: unknown;
-  /** True once the case is closed and, if approved, the tool has run. */
+  /** True once the request is closed and, if approved, the tool has run. */
   settled: boolean;
 }
 
 export interface UseToolApprovalsOptions {
-  /** Poll interval for open cases in ms. Default 5000. `0` loads once and stops. */
+  /** Poll interval for open requests in ms. Default 5000. `0` loads once and stops. */
   pollIntervalMs?: number;
 }
 
@@ -34,18 +33,15 @@ export interface UseToolApprovalsResult {
   pending: ToolApprovalState[];
   refresh: () => Promise<void>;
   /** Decide in place, for UIs that let an eligible approver answer from the chat. */
-  decide: (approvalId: string, body: ApprovalDecisionBody) => Promise<void>;
-}
-
-function isSettled(item: ApprovalInboxItem | undefined): boolean {
-  if (!item || !isTerminalApprovalStatus(item.status)) return false;
-  if (item.status !== 'approved' || item.source !== 'agent_tool') return true;
-  return Boolean(item.agentTool?.executedAt);
+  decide: (
+    requestId: string,
+    body: { decision: 'approved' | 'rejected'; comment?: string },
+  ) => Promise<void>;
 }
 
 /**
  * Tracks tool calls in an agent chat that are waiting for approval.
- * Pass the messages from `useAgentChat`. Open cases are polled until they
+ * Pass the messages from `useAgentChat`. Open requests are polled until they
  * are decided and the approved call has run; settled ones are not fetched again.
  *
  * ```tsx
@@ -62,19 +58,22 @@ export function useToolApprovals(
   clientRef.current = client;
   const pollIntervalMs = options.pollIntervalMs ?? 5_000;
 
-  const requests = useMemo(() => getToolApprovalRequests(messages), [messages]);
-  const idsKey = requests.map((r) => r.approvalId).join(',');
-  const [byId, setById] = useState<Record<string, ApprovalInboxItem>>({});
+  const held = useMemo(() => getToolApprovalRequests(messages), [messages]);
+  const idsKey = held.map((r) => r.requestId).join(',');
+  const [byId, setById] = useState<Record<string, RequestItem>>({});
   const byIdRef = useRef(byId);
   byIdRef.current = byId;
 
   const refresh = useCallback(async () => {
     const ids = idsKey ? idsKey.split(',') : [];
-    const open = ids.filter((id) => !isSettled(byIdRef.current[id]));
+    const open = ids.filter((id) => {
+      const known = byIdRef.current[id];
+      return !known || !isSettledRequest(known);
+    });
     if (!open.length) return;
     const loaded = await Promise.all(
       open.map((id) =>
-        clientRef.current.approvals.get(id).then(
+        clientRef.current.requests.get(id).then(
           (item) => [id, item] as const,
           () => undefined,
         ),
@@ -87,9 +86,9 @@ export function useToolApprovals(
     });
   }, [idsKey]);
 
-  const decide = useCallback(
-    async (approvalId: string, body: ApprovalDecisionBody) => {
-      await clientRef.current.approvals.decide(approvalId, body);
+  const decide = useCallback<UseToolApprovalsResult['decide']>(
+    async (requestId, body) => {
+      await clientRef.current.requests.respond(requestId, body);
       await refresh();
     },
     [refresh],
@@ -97,17 +96,17 @@ export function useToolApprovals(
 
   const approvals = useMemo<ToolApprovalState[]>(
     () =>
-      requests.map((request) => {
-        const approval = byId[request.approvalId];
+      held.map((call) => {
+        const request = byId[call.requestId];
         return {
-          ...request,
-          approval,
-          status: approval?.status ?? 'pending',
-          result: approval?.agentTool?.result,
-          settled: isSettled(approval),
+          ...call,
+          request,
+          status: request?.status ?? 'pending',
+          result: request?.agentTool?.result,
+          settled: request ? isSettledRequest(request) : false,
         };
       }),
-    [requests, byId],
+    [held, byId],
   );
   const allSettled = approvals.every((a) => a.settled);
 

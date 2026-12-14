@@ -1,3 +1,21 @@
+## [4.0.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.4.0...v4.0.0) (2026-12-14)
+
+### ⚠ BREAKING CHANGES
+
+* **requests:** lunnoa.approvals, executions.submitApproval and
+useApprovalsInbox are removed, with the Approval* types. Use
+lunnoa.requests, requests.respondForNode and useRequests. Items expose
+requestId instead of approvalId; pendingApprovalIdOf is now
+pendingRequestIdOf and ToolApprovalRequest.approvalId is requestId.
+Needs a server with the unified Requests API.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01X29VJZ6zcVshYVKwqXUwsV
+
+### Features
+
+* **requests:** requests is the only API for everything a person answers ([7d29fb4](https://github.com/lunnoa-automate/lunnoa_client/commit/7d29fb4389553f46a30d889c2fcb5ba95f46f4ae))
+
 ## [3.4.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.3.0...v3.4.0) (2026-12-14)
 
 ### Features

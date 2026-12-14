@@ -204,7 +204,7 @@ can execute. Use this shape:
 
 ### UI surfaces (headless)
 - [ ] Execution timeline (useExecutionProgress)
-- [ ] Needs-input form (useNeedsInput)
+- [ ] Request form (useRequest)
 - [ ] Agent chat
 - [ ] Approvals inbox
 - [ ] Entity table/forms

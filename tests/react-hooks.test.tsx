@@ -15,7 +15,6 @@ import {
   useRequests,
   useEntityList,
   useExecutionProgress,
-  useNeedsInput,
 } from '../src/react';
 import { FAKE_JWT } from './fixtures';
 
@@ -171,88 +170,6 @@ describe('useExecutionProgress', () => {
       expect(snapshot?.executionId).toBe('ex-2');
     });
     expect(result.current.progress?.status).toBe('RUNNING');
-  });
-});
-
-describe('useNeedsInput', () => {
-  it('derives waiting step and submits input', async () => {
-    const fetchImpl = withMe(async (url, init) => {
-      if (url.includes('/input') && init?.method === 'POST') {
-        return Response.json({ ok: true });
-      }
-      throw new Error(`Unexpected fetch ${url}`);
-    });
-
-    const client = seededClient(fetchImpl);
-
-    const progress: ExecutionProgress = {
-      executionId: 'ex-3',
-      status: 'NEEDS_INPUT',
-      steps: [
-        {
-          nodeId: 'wait-1',
-          label: 'Approve',
-          appId: 'core',
-          status: 'NEEDS_INPUT',
-        },
-      ],
-      pendingInput: [
-        {
-          nodeId: 'wait-1',
-          label: 'Approve',
-          fields: [
-            {
-              id: 'comment',
-              label: 'Comment',
-              inputType: 'text',
-              required: false,
-            },
-          ],
-        },
-      ],
-      activeStepIndex: 0,
-    };
-
-    const onSubmitted = vi.fn();
-    const { result } = renderHook(
-      () => useNeedsInput(progress, { onSubmitted }),
-      { wrapper: wrapperFor(client) },
-    );
-
-    expect(result.current.waiting).toBe(true);
-    expect(result.current.nodeId).toBe('wait-1');
-    expect(result.current.pendingInput?.fields[0]?.id).toBe('comment');
-
-    await act(async () => {
-      await result.current.submitInput({ comment: 'Looks good' });
-    });
-
-    expect(onSubmitted).toHaveBeenCalledOnce();
-    const inputCall = fetchImpl.mock.calls.find(([url]) =>
-      String(url).includes('/input'),
-    );
-    expect(inputCall).toBeTruthy();
-    expect(String(inputCall![0])).toContain(
-      '/api/webhooks/executions/ex-3/nodes/wait-1/input',
-    );
-  });
-
-  it('handles null source gracefully', async () => {
-    const client = seededClient(
-      withMe(() => {
-        throw new Error('unexpected');
-      }),
-    );
-
-    const { result } = renderHook(() => useNeedsInput(null), {
-      wrapper: wrapperFor(client),
-    });
-
-    expect(result.current.waiting).toBe(false);
-    expect(result.current.pendingInput).toBeNull();
-    await expect(result.current.submitInput({})).rejects.toThrow(
-      /waiting for input/,
-    );
   });
 });
 

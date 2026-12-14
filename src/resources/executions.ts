@@ -79,7 +79,6 @@ export interface ExecutionProgress {
   startedAt?: string;
   stoppedAt?: string | null;
   steps: ExecutionProgressStep[];
-  pendingInput?: unknown;
   output?: unknown;
   /** Index of the first non-terminal step, or -1 when all done / unknown. */
   activeStepIndex: number;
@@ -137,7 +136,6 @@ export class ExecutionsResource {
         'status',
         'statusMessage',
         'executionPath',
-        'pendingInput',
         'source',
         'name',
         'startedAt',
@@ -246,13 +244,11 @@ export class ExecutionsResource {
   }
 
   /**
-   * Resumes an execution paused in `NEEDS_INPUT` by submitting values for the
-   * waiting node. Identify the waiting node and its field schema via
-   * `expansion: ['pendingInput', 'executionPath']` (prefer `pendingInput` for
-   * the form contract; `executionPath` steps with status `NEEDS_INPUT` also
-   * carry the `nodeId`). Required fields from the schema must be present.
-   * The server acknowledges immediately and resumes asynchronously — follow
-   * up with {@link waitUntilFinished}.
+   * Continues a paused Pause or Manually Decide Path step (status
+   * `NEEDS_INPUT` in `executionPath`, which carries the `nodeId`). Request
+   * steps are not answered here: use `requests.respondForNode`.
+   * The server acknowledges immediately and resumes asynchronously. Follow up
+   * with {@link waitUntilFinished}.
    */
   async submitInput(
     executionId: string,
@@ -293,7 +289,6 @@ export class ExecutionsResource {
       startedAt: execution.startedAt,
       stoppedAt: execution.stoppedAt ?? null,
       steps,
-      pendingInput: (execution as { pendingInput?: unknown }).pendingInput,
       output: execution.output,
       activeStepIndex: findActiveStepIndex(steps),
     };
@@ -312,7 +307,6 @@ export class ExecutionsResource {
       startedAt: payload.startedAt,
       stoppedAt: payload.stoppedAt,
       steps,
-      pendingInput: payload.pendingInput,
       output: payload.output,
       activeStepIndex: findActiveStepIndex(steps),
     };

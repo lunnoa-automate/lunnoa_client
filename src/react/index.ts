@@ -21,13 +21,6 @@ export {
 } from './use-execution-progress';
 
 export {
-  useNeedsInput,
-  type NeedsInputSource,
-  type UseNeedsInputOptions,
-  type UseNeedsInputResult,
-} from './use-needs-input';
-
-export {
   useAgentChat,
   type UseAgentChatOptions,
   type UseAgentChatResult,

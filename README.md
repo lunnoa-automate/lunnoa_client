@@ -65,9 +65,9 @@ import {
   useLunnoaAuth,
   useLunnoaClient,
   useExecutionProgress,
-  useNeedsInput,
   useAgentChat,
   useApprovalsInbox,
+  useRequest,
   useEntityList,
 } from '@lunnoa/client/react';
 
@@ -78,7 +78,7 @@ import {
 const { user, status, login, logout } = useLunnoaAuth();
 const lunnoa = useLunnoaClient();
 const { progress, status: progressStatus } = useExecutionProgress(executionId);
-const { waiting, pendingInput, submitInput } = useNeedsInput(progress);
+const { request, respond } = useRequest(executionId, waitingNodeId);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
 const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
 const { data, page, setPage } = useEntityList({ objectTypeSlug: 'invoice' });
@@ -150,9 +150,9 @@ const again = await lunnoa.executions.get(result.id, {
 });
 ```
 
-### Resume a NEEDS_INPUT execution from a custom form
+### Answer a waiting Request step
 
-Workflows can pause and wait for human input. Render a form for the waiting step and resume:
+Workflows can pause on a Request step and wait for a form or a decision. Read the request, render it, and answer:
 
 ```typescript
 const execution = await lunnoa.executions.get(executionId, {
@@ -160,10 +160,14 @@ const execution = await lunnoa.executions.get(executionId, {
 });
 const waiting = execution.executionPath?.find((s) => s.status === 'NEEDS_INPUT');
 
-await lunnoa.executions.submitInput(executionId, waiting!.nodeId, {
-  approved: true,
-  comment: 'Release the payment.',
-});
+const request = await lunnoa.requests.forNode(executionId, waiting!.nodeId);
+await lunnoa.requests.respondForNode(
+  executionId,
+  waiting!.nodeId,
+  request.type === 'input'
+    ? { values: { comment: 'Release the payment.' } }
+    : { decision: 'approved', comment: 'Release the payment.' },
+);
 const finished = await lunnoa.executions.waitUntilFinished(executionId);
 ```
 
@@ -196,7 +200,7 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 
 Author the step with `defineRequestApproval({ title, description, details, before, after, approverRoleIds, ... })`, a typed `defineAction`.
 
-Do not use `submitInput` for Request steps; that path is for generic `NEEDS_INPUT` forms.
+Do not use `submitInput` for Request steps; it only continues a paused Pause or Manually Decide Path step.
 
 ### Agent tool approvals
 

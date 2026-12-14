@@ -137,7 +137,6 @@ import {
   useLunnoaAuth,
   useLunnoaClient,
   useExecutionProgress,
-  useNeedsInput,
   useAgentChat,
   useApprovalsInbox,
   useRequests,
@@ -152,7 +151,6 @@ import {
 const { user, status, login, logout, verify2faLogin } = useLunnoaAuth();
 const lunnoa = useLunnoaClient(); // same client for entities / actions / chat
 const { progress } = useExecutionProgress(executionId);
-const { waiting, pendingInput, submitInput } = useNeedsInput(progress);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
 const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
 // Requests of both types (input and approval):
@@ -736,8 +734,8 @@ Rules for agents building workflows:
   `input` continues on one path.
 - `externalEmails` works for `input` only. People outside the workspace answer
   through the emailed single-use link; there is no external approval.
-- The old `executions.submitInput` (public input webhook) is for the
-  Get Input Data step. It is rejected for Request steps.
+- `executions.submitInput` (public input webhook) only continues a paused
+  Pause or Manually Decide Path step. It is rejected for Request steps.
 
 `lunnoa.requests.inbox()` lists both types (`type`, `canDecide`, `canRespond`);
 `get(id)` adds `fields` and `response`. `waitForResponse(id)` polls until the
@@ -851,8 +849,7 @@ await lunnoa.executions.submitApproval(executionId, nodeId, {
 });
 ```
 
-Do **not** use `submitInput` for Request steps; that is for generic
-`NEEDS_INPUT` forms. Partial approvals keep the execution paused; terminal
+Do **not** use `submitInput` for Request steps; use `requests.respondForNode`. Partial approvals keep the execution paused; terminal
 decisions resume it. `eligibleApprovers` is the people who can still decide,
 with emails (capped; not Azure object IDs).
 

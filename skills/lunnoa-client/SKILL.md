@@ -682,26 +682,61 @@ has no secrets.
 
 ---
 
-## 6. Recipe: resume a NEEDS_INPUT execution from a custom form
+## 6. Recipe: resume a waiting step (Request, input or approval)
 
-Workflows can pause for human input. The waiting step appears in
-`executionPath` with `status: 'NEEDS_INPUT'`:
+A **Request** is one step with two types: `input` (a form) and `approval` (a
+decision). Both pause the run (`status: 'NEEDS_INPUT'` in `executionPath`) and
+answer through one resource, `lunnoa.requests`.
+
+Define it in a workflow with `defineRequest`:
+
+```typescript
+defineRequest.input({
+  title: 'Contract details',
+  fields: [{ id: 'iban', label: 'IBAN', required: true }],
+  externalEmails: ['client@example.com'], // optional: emails a link, no account needed
+});
+defineRequest.approval({ title: 'Release payment', roleIds: ['Finance'] });
+```
+
+Answer a waiting step. Read the request first so the form matches:
 
 ```typescript
 const waiting = execution.executionPath?.find((s) => s.status === 'NEEDS_INPUT');
 if (waiting) {
-  // Render your form, then submit values keyed by field ID:
-  await lunnoa.executions.submitInput(execution.id, waiting.nodeId, {
-    approved: true,
-    comment: formValues.comment,
-  });
-  // Acknowledged immediately; resumes asynchronously:
+  const request = await lunnoa.requests.forNode(execution.id, waiting.nodeId);
+  if (request.type === 'input' && request.canRespond) {
+    // request.fields: id, label, inputType, required, options
+    await lunnoa.requests.respondForNode(execution.id, waiting.nodeId, {
+      values: { iban: formValues.iban },
+    });
+  } else if (request.type !== 'input' && request.canDecide) {
+    await lunnoa.requests.respondForNode(execution.id, waiting.nodeId, {
+      decision: 'approved',
+      comment: formValues.comment,
+    });
+  }
   const finished = await lunnoa.executions.waitUntilFinished(execution.id);
 }
 ```
 
-`waitUntilFinished` stops on `NEEDS_INPUT` by default (so the form can be
-shown); pass `stopOnNeedsInput: false` to wait through it.
+Rules for agents building workflows:
+
+- Pick the type, not a system: a person **gives data** -> `input`; a person
+  **decides** -> `approval`. To have given data checked, chain an `approval`
+  after the `input` and show it the answers with `details`.
+- Both types give later steps the same output: `status`, `response`
+  (the submitted values), `approved`, `respondedBy`.
+- `paths` (Approved, Rejected) are only valid on an `approval` Request. An
+  `input` continues on one path.
+- `externalEmails` works for `input` only. People outside the workspace answer
+  through the emailed single-use link; there is no external approval.
+- The old `executions.submitInput` (public input webhook) is for the
+  Get Input Data step. It is rejected for Request steps.
+
+`lunnoa.requests.inbox()` lists both types (`type`, `canDecide`, `canRespond`);
+`get(id)` adds `fields` and `response`. `waitForResponse(id)` polls until the
+request is `approved`, `rejected`, `expired` or `submitted`.
 
 ---
 
@@ -867,9 +902,9 @@ const { pending } = useToolApprovals(chat.messages);
 2. Run `npx @lunnoa/client codegen` against the deployment; commit the output.
 3. Call `discovery.enabledFeatures()` and hide unsupported areas.
 4. Build forms/tables from `attributeSchema` / `customInputConfig` (or the generated types).
-5. Render workflow progress from `executionPath`; handle `NEEDS_INPUT` with `submitInput`.
+5. Render workflow progress from `executionPath`; handle `NEEDS_INPUT` with `requests.forNode` and `requests.respondForNode`.
 6. For single-action calls, use `actions.run`; for linear multi-step, use `runs.start` / `defineWorkflow`. Save agents and workflows as JSON in `lunnoa/` and use `npx lunnoa-client status`, then `pull`, then `push` (section 5d). Ask the human before `--force`. Use `npx @lunnoa/client workflows|agents deploy` for a TypeScript file that needs code (`codeSource: generated`). Discover actions via `npx @lunnoa/client tools list|get|search` (or `workflowApps.list()`). Discover triggers via `apps get <appId> --json` and pass `defineTrigger` on `defineWorkflow` (omit it for Manually Run with no fields). `runs.start` does not save the trigger. Pass trigger inputs and earlier step outputs into step settings with `ref.trigger` / `ref.step` (key the source step). Branch with `paths` on Request Approval or Conditional Paths (last step only). Discover agent models via `npx @lunnoa/client ai-connections list --json` (or `aiConnections.list()`).
-7. For Request Approval nodes, use `approvals.inbox` / `approvals.decide` (or `executions.submitApproval`). Agent tool calls held for approval show up in the same inbox with `source: 'agent_tool'` (section 9b).
+7. For Request steps (input or approval), use `requests.inbox` / `requests.respond` (or `requests.respondForNode`). For old Request Approval nodes, `approvals.inbox` / `approvals.decide` still work. Agent tool calls held for approval show up in the same inbox with `source: 'agent_tool'` (section 9b).
 8. Chat: stream via SSE, handle resume (reconnects) and stop, load history from the task.
 9. Handle `LunnoaApiError`: 401 → re-auth; 403 → hide the capability; 429 → back off.
 10. Do not use toolkit `createAction` when you meant client `defineAction`.

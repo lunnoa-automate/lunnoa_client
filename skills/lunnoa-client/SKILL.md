@@ -140,6 +140,8 @@ import {
   useNeedsInput,
   useAgentChat,
   useApprovalsInbox,
+  useRequests,
+  useRequest,
   useEntityList,
 } from '@lunnoa/client/react';
 
@@ -153,6 +155,9 @@ const { progress } = useExecutionProgress(executionId);
 const { waiting, pendingInput, submitInput } = useNeedsInput(progress);
 const { messages, send, stop, taskId } = useAgentChat(agentId);
 const { items, decide } = useApprovalsInbox({ pollIntervalMs: 15_000 });
+// Requests of both types (input and approval):
+const { items: requests, respond } = useRequests({ type: 'input' });
+const { request, respond: answerStep } = useRequest(executionId, waitingNodeId);
 const { data, setPage } = useEntityList({ objectTypeSlug: 'invoice' });
 ```
 

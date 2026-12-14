@@ -11,6 +11,8 @@ import {
 import {
   LunnoaAuthProvider,
   useApprovalsInbox,
+  useRequest,
+  useRequests,
   useEntityList,
   useExecutionProgress,
   useNeedsInput,
@@ -306,6 +308,73 @@ describe('useApprovalsInbox', () => {
     await waitFor(() => {
       expect(result.current.items).toHaveLength(0);
     });
+  });
+});
+
+describe('useRequests', () => {
+  it('loads both types, filters by type and answers an input request', async () => {
+    let calls = 0;
+    const fetchImpl = withMe(async (url, init) => {
+      if (url.includes('/api/requests/inbox')) {
+        calls += 1;
+        return Response.json({
+          items:
+            calls === 1
+              ? [
+                  { approvalId: 'rq-1', type: 'input', title: 'Form', status: 'pending' },
+                  { approvalId: 'rq-2', title: 'Old approval', status: 'pending' },
+                ]
+              : [],
+        });
+      }
+      if (url.endsWith('/api/requests/rq-1/respond') && init?.method === 'POST') {
+        expect(JSON.parse(String(init.body))).toEqual({ values: { iban: 'CH93' } });
+        return Response.json({});
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    const client = seededClient(fetchImpl);
+    const { result } = renderHook(() => useRequests({ type: 'input' }), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.status).toBe('ready'));
+    expect(result.current.items.map((item) => item.approvalId)).toEqual(['rq-1']);
+
+    await act(async () => {
+      await result.current.respond('rq-1', { values: { iban: 'CH93' } });
+    });
+    await waitFor(() => expect(result.current.items).toHaveLength(0));
+  });
+});
+
+describe('useRequest', () => {
+  it('does nothing without a step and answers the step once given', async () => {
+    const fetchImpl = withMe(async (url, init) => {
+      if (url.endsWith('/api/executions/ex-1/nodes/n1/requests')) {
+        if (init?.method === 'POST') return Response.json({});
+        return Response.json({
+          approvalId: 'rq-1',
+          type: 'input',
+          canRespond: true,
+          fields: [{ id: 'iban', label: 'IBAN', inputType: 'text', required: true }],
+        });
+      }
+      throw new Error(`Unexpected fetch ${url}`);
+    });
+    const client = seededClient(fetchImpl);
+
+    const idle = renderHook(() => useRequest(null, null), { wrapper: wrapperFor(client) });
+    expect(idle.result.current.request).toBeNull();
+    await expect(idle.result.current.respond({ values: {} })).rejects.toThrow(/waiting/);
+
+    const { result } = renderHook(() => useRequest('ex-1', 'n1'), {
+      wrapper: wrapperFor(client),
+    });
+    await waitFor(() => expect(result.current.request?.fields).toHaveLength(1));
+    await act(async () => {
+      await result.current.respond({ values: { iban: 'CH93' } });
+    });
+    expect(result.current.status).toBe('ready');
   });
 });
 

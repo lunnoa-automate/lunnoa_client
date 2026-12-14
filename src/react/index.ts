@@ -41,6 +41,15 @@ export {
 } from './use-approvals-inbox';
 
 export {
+  useRequest,
+  useRequests,
+  type RequestsStatus,
+  type UseRequestResult,
+  type UseRequestsOptions,
+  type UseRequestsResult,
+} from './use-requests';
+
+export {
   useToolApprovals,
   type ToolApprovalState,
   type UseToolApprovalsOptions,

@@ -1048,6 +1048,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a waiting workflow step
+         * @description Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.
+         */
+        post: operations["ExecutionsController_continueNode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/executions/{executionId}": {
         parameters: {
             query?: never;
@@ -1088,6 +1108,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhooks/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trigger workflow via custom webhook (GET)
+         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. Query parameters and headers are forwarded to the trigger as the payload. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
+         */
+        get: operations["WebhookController_workflowEventGet"];
+        /**
+         * Trigger workflow via custom webhook (PUT)
+         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
+         */
+        put: operations["WebhookController_workflowEventPUT"];
+        /**
+         * Trigger workflow via custom webhook (POST)
+         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
+         */
+        post: operations["WebhookController_workflowEventPOST"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/actions/run": {
         parameters: {
             query?: never;
@@ -1099,7 +1147,7 @@ export interface paths {
         put?: never;
         /**
          * Run a single app action as an ad-hoc Execution
-         * @description Creates a one-step Execution with `source: SDK`, runs the catalogue action via the same prepareAndRunAction path used by workflows, then finalises the Execution. Discover `appId` / `actionId` / `inputConfig` via GET /workflow-apps. Pass `connectionId` (Connection instance UUID) when the action needs a connection and more than one exists for the app. Poll GET /executions/{id} with expansion=executionPath for the same record.
+         * @description Creates a one-step Execution with `source: SDK`, runs the catalogue action via the same prepareAndRunAction path used by workflows, then finalises the Execution. Discover `appId` / `actionId` / `inputConfig` via GET /workflow-apps. Pass `connectionId` (Connection instance UUID) when the action needs a connection and more than one exists for the app. Poll GET /executions/{id} with expansion=executionPath for the same record. An app built in Lunnoa may call this with the scope `actions:<actionId>:run`; it names a connection by its key (`connection`) and always uses the connection an administrator bound to the app.
          */
         post: operations["ActionsController_run"];
         delete?: never;
@@ -1294,34 +1342,6 @@ export interface paths {
         get: operations["ConnectionsController_findOne"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/webhooks/workflows/{workflowId}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Trigger workflow via custom webhook (GET)
-         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. Query parameters and headers are forwarded to the trigger as the payload. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
-         */
-        get: operations["WebhookController_workflowEventGet"];
-        /**
-         * Trigger workflow via custom webhook (PUT)
-         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
-         */
-        put: operations["WebhookController_workflowEventPUT"];
-        /**
-         * Trigger workflow via custom webhook (POST)
-         * @description Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.
-         */
-        post: operations["WebhookController_workflowEventPOST"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1562,26 +1582,6 @@ export interface paths {
         get: operations["ObjectsController_getImportTemplate"];
         put?: never;
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Continue a waiting workflow step
-         * @description Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.
-         */
-        post: operations["ExecutionsController_continueNode"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2279,7 +2279,7 @@ export interface components {
             description?: string;
             retrySettings?: components["schemas"]["UpsertWorkflowRetrySettingsDto"];
             continueOnFailure?: components["schemas"]["UpsertWorkflowContinueOnFailureDto"];
-            /** @description Branches after this step. Only on flow-control_action_conditional-paths, flow-control_action_manually-decide-paths, or flow-control_action_request-approval (approved path first, then rejected), and only on the last step of a list. */
+            /** @description Branches after this step. Only on flow-control_action_conditional-paths or flow-control_action_request of type approval (approved path first, then rejected) or choice (one path per option), and only on the last step of a list. */
             paths?: components["schemas"]["UpsertWorkflowPathDto"][];
         };
         UpsertWorkflowGraphDto: {
@@ -2577,6 +2577,8 @@ export interface components {
             input?: {
                 [key: string]: unknown;
             };
+            /** @description Calling this action opens an approval case first and runs once approved. Default false: the action runs directly. */
+            requireApproval?: boolean;
         };
         UpsertAgentSettingsDto: {
             /** @description Model temperature. */
@@ -2630,7 +2632,7 @@ export interface components {
             enablePlanning?: boolean;
             /** @description Gate heavy tools until the user approves a runtime plan. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls. Null turns it off. */
+            /** @description CTO-599: who approves gated tool calls: `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Which actions are gated is set per tool with `requireApproval`. Null clears it. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Offload oversized tool results. */
             enableToolResultOffload?: boolean;
@@ -2900,7 +2902,7 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            /** @description CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;
@@ -3173,7 +3175,7 @@ export interface components {
             forcedTools?: string[];
             /** @description When true with planning, gate heavy tools until plan approval. Included when `expansion=requirePlanApproval` is requested. */
             requirePlanApproval?: boolean;
-            /** @description CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
+            /** @description CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested. */
             toolApprovalPolicy?: Record<string, never> | null;
             /** @description Optional elevated max steps for long-horizon mode. Included when `expansion=longHorizonMaxSteps` is requested. */
             longHorizonMaxSteps?: number | null;
@@ -4003,6 +4005,8 @@ export interface components {
             actionId: string;
             /** @description Connection instance UUID (`Connection.id`). Required when the action needs a connection and the workspace has more than one connection for the app with no single workspace default. When omitted: sole usable connection for the app is used; else the workspace default (`isDefault`); else 400 with candidates. Never silently picks among multiple non-default connections. */
             connectionId?: string;
+            /** @description Only for an app built in Lunnoa: the connection key from `connected.connections` in `lunnoa.app.json`. The action runs with the connection an administrator bound to that key. Leave it out when the app has one bound connection for this `appId`. Such an app must not send `connectionId`. */
+            connection?: string;
             /** @description Action input fields (mirrors the action `inputConfig` keys). Combined with `connectionId` into the action configValue. */
             input?: {
                 [key: string]: unknown;
@@ -6305,6 +6309,31 @@ export interface operations {
             };
         };
     };
+    ExecutionsController_continueNode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                executionId: string;
+                nodeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledgement that the request was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
     ExecutionsController_findOne: {
         parameters: {
             query?: {
@@ -6348,6 +6377,90 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+        };
+    };
+    WebhookController_workflowEventGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    WebhookController_workflowEventPUT: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    WebhookController_workflowEventPOST: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
         };
@@ -6666,90 +6779,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ConnectionResponseDto"];
-                };
-            };
-        };
-    };
-    WebhookController_workflowEventGet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    WebhookController_workflowEventPUT: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
-                };
-            };
-        };
-    };
-    WebhookController_workflowEventPOST: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                workflowId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": {
-                    [key: string]: unknown;
-                };
-            };
-        };
-        responses: {
-            /** @description The output of the webhook trigger when the workflow responds synchronously; empty otherwise. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
                 };
             };
         };
@@ -7187,29 +7216,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportTemplateResponseDto"];
-                };
-            };
-        };
-    };
-    ExecutionsController_continueNode: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                executionId: string;
-                nodeId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Acknowledgement; poll the execution to track progress. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": Record<string, never>;
                 };
             };
         };

@@ -140,6 +140,7 @@ const result = await lunnoa.actions.run({
   appId: 'http',
   actionId: 'http_action_send-request',
   // connectionId: '...', // Connection.id UUID when needed
+  // connection: 'crm', // apps built in Lunnoa: connection key from lunnoa.app.json instead
   input: { method: 'GET', url: 'https://example.com' },
 });
 console.log(result.status, result.output, result.executionPath);

@@ -16,6 +16,14 @@ export interface RunActionOptions {
    * and exactly one connection exists, the platform uses that connection.
    */
   connectionId?: string;
+  /**
+   * Only for an app built in Lunnoa that calls with its own app token: the
+   * connection key from `connected.connections` in `lunnoa.app.json`. The
+   * action runs with the connection an administrator bound to that key. Can be
+   * omitted when the app has one bound connection for this `appId`. Such an
+   * app must not send `connectionId`.
+   */
+  connection?: string;
   /** Action input fields (keys from the action `inputConfig`). */
   input?: Record<string, unknown>;
   /** Optional display name for the ad-hoc Execution. */

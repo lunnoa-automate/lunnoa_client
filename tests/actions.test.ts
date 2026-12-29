@@ -50,6 +50,35 @@ describe('actions.run', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
   });
 
+  it('sends the connection key of an app built in Lunnoa', async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      expect(JSON.parse(String(init?.body))).toEqual({
+        appId: 'crm',
+        actionId: 'crm_action_list-contacts',
+        connection: 'crm-main',
+      });
+      return new Response(JSON.stringify({ id: 'exec-sdk-3', status: 'SUCCESS' }), {
+        status: 201,
+        headers: { 'Content-Type': 'application/json' },
+      });
+    });
+    const http = new HttpClient({
+      baseUrl: 'https://lunnoa.example',
+      apiKey: FAKE_API_KEY,
+      fetch: fetchMock,
+    });
+    const actions = new ActionsResource(http, new ExecutionsResource(http));
+
+    const result = await actions.run({
+      appId: 'crm',
+      actionId: 'crm_action_list-contacts',
+      connection: 'crm-main',
+    });
+
+    expect(result.id).toBe('exec-sdk-3');
+    expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
   it('runAndWait polls executions until finished', async () => {
     let calls = 0;
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

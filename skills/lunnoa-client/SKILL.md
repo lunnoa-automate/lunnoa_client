@@ -331,6 +331,7 @@ const result = await lunnoa.actions.run({
   appId: 'http',
   actionId: 'http_action_send-request',
   // connectionId: '<Connection.id UUID>', // required if needsConnection + multiple
+  // connection: '<key>', // only in an app built in Lunnoa: key from lunnoa.app.json, never connectionId
   input: { method: 'GET', url: 'https://example.com' },
   name: 'Ping example',
 });

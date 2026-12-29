@@ -3384,6 +3384,54 @@
         "x-public": true
       }
     },
+    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
+      "post": {
+        "description": "Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.",
+        "operationId": "ExecutionsController_continueNode",
+        "parameters": [
+          {
+            "name": "executionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "nodeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Acknowledgement that the request was received. The execution resumes asynchronously; poll GET /executions/{executionId} to track progress.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Empty acknowledgement body"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Continue a waiting workflow step",
+        "tags": [
+          "Executions"
+        ],
+        "x-public": true
+      }
+    },
     "/api/executions/{executionId}": {
       "get": {
         "description": "Returns a single execution. The ID, startedAt, runAs and startedBy are always returned; use the expansion query parameter to include further fields. runAs is the app account and startedBy is the person who started the run; both are null when a person started it outside an app. Request the executionPath expansion to receive the business-readable step list (step labels, per-step status including NEEDS_INPUT, timings, and loop iterations) that custom UIs render progress from.",
@@ -3470,9 +3518,134 @@
         "x-public": true
       }
     },
+    "/api/webhooks/workflows/{workflowId}": {
+      "post": {
+        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
+        "operationId": "WebhookController_workflowEventPOST",
+        "parameters": [
+          {
+            "name": "workflowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "Arbitrary JSON payload forwarded to the workflow trigger"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
+                }
+              }
+            }
+          }
+        },
+        "summary": "Trigger workflow via custom webhook (POST)",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-public": true
+      },
+      "put": {
+        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
+        "operationId": "WebhookController_workflowEventPUT",
+        "parameters": [
+          {
+            "name": "workflowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "Arbitrary JSON payload forwarded to the workflow trigger"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
+                }
+              }
+            }
+          }
+        },
+        "summary": "Trigger workflow via custom webhook (PUT)",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-public": true
+      },
+      "get": {
+        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. Query parameters and headers are forwarded to the trigger as the payload. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
+        "operationId": "WebhookController_workflowEventGet",
+        "parameters": [
+          {
+            "name": "workflowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
+                }
+              }
+            }
+          }
+        },
+        "summary": "Trigger workflow via custom webhook (GET)",
+        "tags": [
+          "Webhooks"
+        ],
+        "x-public": true
+      }
+    },
     "/api/actions/run": {
       "post": {
-        "description": "Creates a one-step Execution with `source: SDK`, runs the catalogue action via the same prepareAndRunAction path used by workflows, then finalises the Execution. Discover `appId` / `actionId` / `inputConfig` via GET /workflow-apps. Pass `connectionId` (Connection instance UUID) when the action needs a connection and more than one exists for the app. Poll GET /executions/{id} with expansion=executionPath for the same record.",
+        "description": "Creates a one-step Execution with `source: SDK`, runs the catalogue action via the same prepareAndRunAction path used by workflows, then finalises the Execution. Discover `appId` / `actionId` / `inputConfig` via GET /workflow-apps. Pass `connectionId` (Connection instance UUID) when the action needs a connection and more than one exists for the app. Poll GET /executions/{id} with expansion=executionPath for the same record. An app built in Lunnoa may call this with the scope `actions:<actionId>:run`; it names a connection by its key (`connection`) and always uses the connection an administrator bound to the app.",
         "operationId": "ActionsController_run",
         "parameters": [],
         "requestBody": {
@@ -4043,131 +4216,6 @@
         "summary": "Get connection by ID",
         "tags": [
           "Connections"
-        ],
-        "x-public": true
-      }
-    },
-    "/api/webhooks/workflows/{workflowId}": {
-      "post": {
-        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
-        "operationId": "WebhookController_workflowEventPOST",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "description": "Arbitrary JSON payload forwarded to the workflow trigger"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
-                }
-              }
-            }
-          }
-        },
-        "summary": "Trigger workflow via custom webhook (POST)",
-        "tags": [
-          "Webhooks"
-        ],
-        "x-public": true
-      },
-      "put": {
-        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. The JSON request body and headers are forwarded to the trigger. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
-        "operationId": "WebhookController_workflowEventPUT",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": false,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "additionalProperties": true,
-                "description": "Arbitrary JSON payload forwarded to the workflow trigger"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
-                }
-              }
-            }
-          }
-        },
-        "summary": "Trigger workflow via custom webhook (PUT)",
-        "tags": [
-          "Webhooks"
-        ],
-        "x-public": true
-      },
-      "get": {
-        "description": "Unauthenticated workflow trigger. The workflow must have a webhook trigger configured. Query parameters and headers are forwarded to the trigger as the payload. When the workflow responds synchronously, the response body contains the output of the webhook trigger; otherwise the body is empty.",
-        "operationId": "WebhookController_workflowEventGet",
-        "parameters": [
-          {
-            "name": "workflowId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "The output of the webhook trigger when the workflow responds synchronously; empty otherwise.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "description": "Output produced by the webhook trigger of the workflow. The shape depends on the trigger configuration."
-                }
-              }
-            }
-          }
-        },
-        "summary": "Trigger workflow via custom webhook (GET)",
-        "tags": [
-          "Webhooks"
         ],
         "x-public": true
       }
@@ -5056,51 +5104,6 @@
           "Entities"
         ],
         "x-public": true
-      }
-    },
-    "/api/executions/{executionId}/nodes/{nodeId}/continue": {
-      "post": {
-        "summary": "Continue a waiting workflow step",
-        "description": "Manually continues a Wait / Schedule step or force-continues a Merge Paths step that is waiting for branches. Requests (input, choice, approval) are answered through POST /executions/{executionId}/nodes/{nodeId}/requests instead. The execution resumes asynchronously.",
-        "operationId": "ExecutionsController_continueNode",
-        "parameters": [
-          {
-            "name": "executionId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "nodeId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Acknowledgement; poll the execution to track progress.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object"
-                }
-              }
-            }
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "tags": [
-          "Executions"
-        ]
       }
     }
   },
@@ -6856,7 +6859,7 @@
             "$ref": "#/components/schemas/UpsertWorkflowContinueOnFailureDto"
           },
           "paths": {
-            "description": "Branches after this step. Only on flow-control_action_conditional-paths, flow-control_action_manually-decide-paths, or flow-control_action_request-approval (approved path first, then rejected), and only on the last step of a list.",
+            "description": "Branches after this step. Only on flow-control_action_conditional-paths or flow-control_action_request of type approval (approved path first, then rejected) or choice (one path per option), and only on the last step of a list.",
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/UpsertWorkflowPathDto"
@@ -7489,6 +7492,10 @@
             "type": "object",
             "description": "Pre-filled tool config (fields left empty are filled by the model).",
             "additionalProperties": true
+          },
+          "requireApproval": {
+            "type": "boolean",
+            "description": "Calling this action opens an approval case first and runs once approved. Default false: the action runs directly."
           }
         },
         "required": [
@@ -7634,7 +7641,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls. Null turns it off.",
+            "description": "CTO-599: who approves gated tool calls: `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Which actions are gated is set per tool with `requireApproval`. Null clears it.",
             "nullable": true
           },
           "enableToolResultOffload": {
@@ -8234,7 +8241,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
+            "description": "CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
             "nullable": true
           },
           "longHorizonMaxSteps": {
@@ -8863,7 +8870,7 @@
           },
           "toolApprovalPolicy": {
             "type": "object",
-            "description": "CTO-599: approval cases for write, send and delete tool calls: `{ enabled, kinds, userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
+            "description": "CTO-599: who approves gated tool calls (which actions are gated is set per tool): `{ userIds, roleIds, requiredCount, expiryHours, excludeRequester, gateSandboxCommands }`. Included when `expansion=toolApprovalPolicy` is requested.",
             "nullable": true
           },
           "longHorizonMaxSteps": {
@@ -10739,6 +10746,11 @@
           "connectionId": {
             "type": "string",
             "description": "Connection instance UUID (`Connection.id`). Required when the action needs a connection and the workspace has more than one connection for the app with no single workspace default. When omitted: sole usable connection for the app is used; else the workspace default (`isDefault`); else 400 with candidates. Never silently picks among multiple non-default connections."
+          },
+          "connection": {
+            "type": "string",
+            "description": "Only for an app built in Lunnoa: the connection key from `connected.connections` in `lunnoa.app.json`. The action runs with the connection an administrator bound to that key. Leave it out when the app has one bound connection for this `appId`. Such an app must not send `connectionId`.",
+            "maxLength": 63
           },
           "input": {
             "type": "object",

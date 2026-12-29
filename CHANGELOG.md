@@ -1,3 +1,9 @@
+## [4.1.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v4.0.0...v4.1.0) (2026-12-29)
+
+### Features
+
+* **actions:** connection key for apps built in Lunnoa ([6548e85](https://github.com/lunnoa-automate/lunnoa_client/commit/6548e85c761f651c51d35bb74fbd5b66d308faea))
+
 ## [4.0.0](https://github.com/lunnoa-automate/lunnoa_client/compare/v3.4.0...v4.0.0) (2026-12-14)
 
 ### ⚠ BREAKING CHANGES
